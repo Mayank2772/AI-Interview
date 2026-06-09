@@ -8,12 +8,14 @@ import {useNavigate} from 'react-router-dom'
 import {ServerUrl} from '../App'
 import axios from 'axios'
 import { setUserData } from "../redux/userSlice";
+import AuthModel from "./AuthModel";
 const Navbar = () => {
   const { userData } = useSelector((state) => state.user);
   const [showCreditPopup, setShowCreditPopup] = useState(false)
   const [showUserPopup, setShowUserPopup] = useState(false)
   const navigate = useNavigate()
   const dispatch = useDispatch()
+  const [showauth, setshowAuth] = useState(false)
   const handleLogout = async () => {
     try {
       await axios.get(ServerUrl + "/api/auth/logout",{withCredentials:true})
@@ -44,6 +46,10 @@ const Navbar = () => {
         <div className="flex items-center gap-6 relative">
           <div className="relative">
             <button onClick={()=>{
+              if(!userData){
+                setshowAuth(true)
+                return
+              }
               setShowCreditPopup(!showCreditPopup)
               setShowUserPopup(false)
             }} className="flex items-center gap-2 bg-gray-100 px-4 py-2 cursor-pointer rounded-full text-md hover:bg-gray-200 transition">
@@ -62,9 +68,13 @@ const Navbar = () => {
           </div>
           <div className="relative">
             <button onClick={()=>{
+              if(!userData){
+                setshowAuth(true)
+                return
+              }
               setShowUserPopup(!showUserPopup)
               setShowCreditPopup(false)
-            }} className=" cursor-pointer w-9 h-9 bg-black text-white rounded-full flex items-center justify-center font-semibold">
+            }}  className=" cursor-pointer w-9 h-9 bg-black text-white rounded-full flex items-center justify-center font-semibold">
             {userData ? userData?.name.slice(0,1).toUpperCase():<FaUserAstronaut size={16}/>}
             </button>
 
@@ -78,6 +88,8 @@ const Navbar = () => {
           </div>
         </div>
       </motion.div>
+
+      {showauth && <AuthModel onClose={()=>setshowAuth(false)}/>}
     </div>
   );
 };
