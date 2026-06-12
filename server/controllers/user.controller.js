@@ -8,6 +8,6 @@ export const getCurrentUser = async(req,res)=>{
         }
         return res.status(200).json(user)
     } catch (error) {
-        return res.json(400).json({message:`Failed to get current user${error}`})
+        return res.status(400).json({message:`Failed to get current user${error}`})
     }
 }
