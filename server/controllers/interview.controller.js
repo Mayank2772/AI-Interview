@@ -42,7 +42,14 @@ export const analyzeResume = async (req, res) => {
     ];
     const aiResponse = await askAi(messages);
 
-    const parsed = JSON.parse(aiResponse);
+    console.log("AI Response:", aiResponse);
+
+    const cleanResponse = aiResponse
+      .replace(/```json/g, "")
+      .replace(/```/g, "")
+      .trim();
+
+    const parsed = JSON.parse(cleanResponse);
 
     fs.unlinkSync(filepath);
     res.json({
@@ -63,7 +70,7 @@ export const analyzeResume = async (req, res) => {
 
 export const genreateQuestions = async (req, res) => {
   try {
-    const { role, experience, mode, resumeText, projects, skills } = req.body;
+    let { role, experience, mode, resumeText, projects, skills } = req.body;
     role = role?.trim();
     experience = experience?.trim();
     mode = mode?.trim();
@@ -71,24 +78,23 @@ export const genreateQuestions = async (req, res) => {
       return res
         .status(400)
         .json({ message: "Role,Experience and Mode are required." });
-      const user = await User.findById(req.userId);
-      if (!user) {
-        return res.status(400).json({ message: "User Not Found" });
-      }
-      if (user.credits < 50) {
-        return res.status(400).json({
-          message: "Not Enough credits. Minimum 50 required.",
-        });
-      }
-      const projectText =
-        Array.isArray(projects) && projects.length
-          ? projects.join(",")
-          : "None";
-      const skillsText =
-        Array.isArray(skills) && skills.length ? skills.join(",") : "None";
-      const safeResume = resumeText?.trim() || "None";
+    }
+    const user = await User.findById(req.userId);
+    if (!user) {
+      return res.status(400).json({ message: "User Not Found" });
+    }
+    if (user.credits < 50) {
+      return res.status(400).json({
+        message: "Not Enough credits. Minimum 50 required.",
+      });
+    }
+    const projectText =
+      Array.isArray(projects) && projects.length ? projects.join(",") : "None";
+    const skillsText =
+      Array.isArray(skills) && skills.length ? skills.join(",") : "None";
+    const safeResume = resumeText?.trim() || "None";
 
-      const userPrompt = `
+    const userPrompt = `
       Role:${role}
       Experience:${experience}
       InterviewMode:${mode}
@@ -96,13 +102,13 @@ export const genreateQuestions = async (req, res) => {
       Skills:${skillsText}
       Resume:${safeResume}
       `;
-      if (!userPrompt.trim()) {
-        return res.status(400).json({ message: "Prompt content is empty." });
-      }
-      const messages = [
-        {
-          role: "system",
-          content: `
+    if (!userPrompt.trim()) {
+      return res.status(400).json({ message: "Prompt content is empty." });
+    }
+    const messages = [
+      {
+        role: "system",
+        content: `
                 You are a real human interviewer conducting a professional interview.
 
                 Speak in simple, natural English as if you are directly talking to the candidate.
@@ -128,50 +134,49 @@ export const genreateQuestions = async (req, res) => {
 
                 Make questions based on the candidate's role, experience,interviewMode, projects, skills, and resume details.
 `,
-        },
-        {
-          role: "user",
-          content: userPrompt,
-        },
-      ];
-      const aiResponse = await askAi(messages);
-      if (!aiResponse || !aiResponse.trim()) {
-        return res.status(500).json({
-          message: "AI returned empty response.",
-        });
-      }
-      const questionArray = aiResponse
-        .split("\n")
-        .map((q) => q.trim())
-        .filter((q) => q.length >= 0)
-        .slice(0, 5);
-      if (questionArray.length === 0) {
-        return res.json({
-          messages: "AI failed to generate questions.",
-        });
-      }
-      user.credits -= 50;
-      await user.save();
-
-      const interview = await Interview.create({
-        userId: user._id,
-        role,
-        experience,
-        mode,
-        resumeText: safeResume,
-        questions: questionArray.map((q, index) => ({
-          questions: q,
-          difficulty: ["easy", "easy", "medium", "medium", "hard"][index],
-          timeLimit: [60, 60, 90, 90, 120][index],
-        })),
-      });
-      res.json({
-        interviewId: interview._id,
-        creditsLeft: user.credits,
-        userName: user.name,
-        questions: interview.questions,
+      },
+      {
+        role: "user",
+        content: userPrompt,
+      },
+    ];
+    const aiResponse = await askAi(messages);
+    if (!aiResponse || !aiResponse.trim()) {
+      return res.status(500).json({
+        message: "AI returned empty response.",
       });
     }
+    const questionArray = aiResponse
+      .split(/\n+/)
+      .map((q) => q.trim())
+      .filter((q) => q.length > 0)
+      .slice(0, 5);
+    if (questionArray.length === 0) {
+      return res.json({
+        messages: "AI failed to generate questions.",
+      });
+    }
+    user.credits -= 50;
+    await user.save();
+
+    const interview = await Interview.create({
+      userId: user._id,
+      role,
+      experience,
+      mode,
+      resumeText: safeResume,
+      questions: questionArray.map((q, index) => ({
+        question: q,
+        difficulty: ["easy", "easy", "medium", "medium", "hard"][index],
+        timeLimit: [60, 60, 90, 90, 120][index],
+      })),
+    });
+    res.json({
+      interviewId: interview._id,
+      creditsLeft: user.credits,
+      userName: user.name,
+      questions: interview.questions,
+    });
   } catch (error) {
     return res
       .status(500)
@@ -263,7 +268,12 @@ export const submitAnswer = async (req, res) => {
 
     const aiResponse = await askAi(messages);
 
-    const parsed = JSON.parse(aiResponse);
+    const cleanResponse = aiResponse
+      .replace(/```json/g, "")
+      .replace(/```/g, "")
+      .trim();
+
+    const parsed = JSON.parse(cleanResponse);
 
     question.answer = answer;
     question.confidence = parsed.confidence;
@@ -283,7 +293,7 @@ export const submitAnswer = async (req, res) => {
 
 export const finishInterview = async (req, res) => {
   try {
-    const interviewId = req.body;
+    const { interviewId } = req.body;
     const interview = await Interview.findById(interviewId);
     if (!interview) {
       return res.status(400).json({ message: "Failed to find Interview" });
@@ -311,26 +321,28 @@ export const finishInterview = async (req, res) => {
     const avgCorrectness = totalQuestions
       ? totalCorrectness / totalQuestions
       : 0;
-    interview.finalScore = finalScore
-    interview.status = "completed"
+    interview.finalScore = finalScore;
+    interview.status = "completed";
 
-    await interview.save()
+    await interview.save();
 
     return res.status(200).json({
-      finalScore : Number(finalScore.toFixed(1)),
-      confidence : Number(avgConfidence.toFixed(1)),
-      communication : Number(avgCommunication.toFixed(1)),
-      correctness : Number(avgCorrectness.toFixed(1)),
-      questionWiseScore: interview.questions.map((q)=>({
+      finalScore: Number(finalScore.toFixed(1)),
+      confidence: Number(avgConfidence.toFixed(1)),
+      communication: Number(avgCommunication.toFixed(1)),
+      correctness: Number(avgCorrectness.toFixed(1)),
+      questionWiseScore: interview.questions.map((q) => ({
         question: q.question,
         score: q.score || 0,
         feedback: q.feedback || "",
         confidence: q.confidence || 0,
         communication: q.communication || 0,
         correctness: q.correctness || 0,
-      }))
-    })
+      })),
+    });
   } catch (error) {
-    return res.status(500).json({message:`failed to finish interview ${error}`})
+    return res
+      .status(500)
+      .json({ message: `failed to finish interview ${error}` });
   }
 };
