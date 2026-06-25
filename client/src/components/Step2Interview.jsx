@@ -4,13 +4,14 @@ import femaleVideo from "../assets/Videos/female-ai.mp4";
 import Timer from "./Timer";
 import { motion } from "motion/react";
 import axios from "axios";
-import {ServerUrl} from "../App";
+import { ServerUrl } from "../App";
 import { FaMicrophone, FaMicrophoneSlash } from "react-icons/fa";
 import { BsArrowRight } from "react-icons/bs";
+import { useNavigate } from "react-router-dom";
 const Step2Interview = ({ interviewData, onFinish }) => {
   const { interviewId, questions, userName } = interviewData;
   const [isIntroPhase, setIsIntroPhase] = useState(true);
-  const [isMicOn, setIsMicOn] = useState(true);
+  const [isMicOn, setIsMicOn] = useState(false);
   const recognitionRef = useRef(null);
   const [isAIPlaying, setIsAIPlaying] = useState(false);
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -23,7 +24,7 @@ const Step2Interview = ({ interviewData, onFinish }) => {
   const [subtitle, setSubtitle] = useState("");
   const videoRef = useRef(null);
   const currentQuestion = questions[currentIndex];
-
+  const navigate = useNavigate();
   const videoSource = voiceGender === "male" ? maleVideo : femaleVideo;
   useEffect(() => {
     const loadvoices = () => {
@@ -164,7 +165,7 @@ const Step2Interview = ({ interviewData, onFinish }) => {
     }, 1000);
 
     return () => clearInterval(timer);
-  }, [isIntroPhase, currentIndex, isSubmitting,feedback]);
+  }, [isIntroPhase, currentIndex, isSubmitting, feedback]);
 
   useEffect(() => {
     if (!("webkitSpeechRecognition" in window)) return;
@@ -206,27 +207,23 @@ const Step2Interview = ({ interviewData, onFinish }) => {
   };
 
   const submitAnswer = async () => {
-    console.log("Submit clicked");
-
     if (isSubmitting) return;
-
+    setTimeLeft(0);
     stopMic();
     setIsSubmitting(true);
-
+    
     try {
       const result = await axios.post(
         ServerUrl + "/api/interview/submit-answer",
         {
           interviewId,
           questionIndex: currentIndex,
-          answer,
+          answer: answer,
           timetaken: currentQuestion.timeLimit - timeLeft,
         },
         { withCredentials: true },
       );
-
-      console.log(result.data);
-
+      setAnswer("");
       setFeedback(result.data.feedback);
       await speakText(result.data.feedback);
     } catch (error) {
@@ -235,26 +232,26 @@ const Step2Interview = ({ interviewData, onFinish }) => {
       setIsSubmitting(false);
     }
   };
-const handleNext = async () => {
-  setAnswer("");
-  setFeedback("");
+  const handleNext = async () => {
+    setAnswer("");
+    setFeedback("");
 
-  const nextIndex = currentIndex + 1;
+    const nextIndex = currentIndex + 1;
 
-  if (nextIndex >= questions.length) {
-    finishInterview();
-    return;
-  }
+    if (nextIndex >= questions.length) {
+      finishInterview();
+      return;
+    }
 
-  setCurrentIndex(nextIndex);
-  setTimeLeft(questions[nextIndex]?.timeLimit || 60);
+    setCurrentIndex(nextIndex);
+    setTimeLeft(questions[nextIndex]?.timeLimit || 60);
 
-  stopMic();
+    stopMic();
 
-  setTimeout(() => {
-    if (isMicOn) startMic();
-  }, 500);
-};
+    setTimeout(() => {
+      if (isMicOn) startMic();
+    }, 500);
+  };
 
   const finishInterview = async (params) => {
     stopMic();
@@ -265,8 +262,9 @@ const handleNext = async () => {
         { interviewId },
         { withCredentials: true },
       );
-      console.log(result.data);
       onFinish(result.data);
+      navigate('/thank-you')
+      
     } catch (error) {
       console.log(error);
     }
@@ -377,6 +375,7 @@ const handleNext = async () => {
           {!feedback ? (
             <div className="flex items-center gap-4 mt-6">
               <motion.button
+                disabled = {isSubmitting||isIntroPhase || isAIPlaying}
                 onClick={toggleMic}
                 whileTap={{ scale: 0.9 }}
                 className="w-12 h-12 sm:w-14 sm:h-14 flex items-center justify-center rounded-full bg-black text-white shadow-lg"
@@ -389,14 +388,15 @@ const handleNext = async () => {
               </motion.button>
               <motion.button
                 onClick={submitAnswer}
-                disabled={isSubmitting}
+                disabled={isSubmitting||isIntroPhase || isAIPlaying}
                 whileTap={{ scale: 0.95 }}
-                className="flex-1 cursor-pointer bg-gradient-to-r from-emerald-600 to-teal-500 text-white py-3 sm:py-4 rounded-2xl shadow-lg hover:opacity-90 transition font-semibold disabled:bg-gray-500"
+                className="flex-1 cursor-pointer bg-gradient-to-r from-emerald-600 to-teal-500 text-white py-3 sm:py-4 rounded-2xl shadow-lg hover:opacity-90 transition font-semibold disabled:bg-gray-500 disabled:cursor-not-allowed"
               >
                 {isSubmitting ? "Submitting..." : "Submit Answer"}
               </motion.button>
             </div>
           ) : (
+            currentIndex != questions.length - 1?
             <motion.div className="mt-6 bg-emerald-50 border border-emerald-200 p-5 rounded-2xl shadow-sm">
               <p className="text-emerald-700 font-medium mb-4">{feedback}</p>
               <button
@@ -404,6 +404,15 @@ const handleNext = async () => {
                 className="w-full bg-gradient-to-r from-emerald-600 to-teal-500 text-white py-3 rounded-xl shadow-md hover:opacity-90 transition flex items-center justify-center gap-1"
               >
                 Next Question <BsArrowRight size={20} />
+              </button>
+            </motion.div>:
+                        <motion.div className="mt-6 bg-emerald-50 border border-emerald-200 p-5 rounded-2xl shadow-sm">
+              <p className="text-emerald-700 font-medium mb-4">{feedback}</p>
+              <button
+                onClick={handleNext}
+                className="w-full bg-gradient-to-r from-emerald-600 to-teal-500 text-white py-3 rounded-xl shadow-md hover:opacity-90 transition flex items-center justify-center gap-1"
+              >
+                Submit All Questions<BsArrowRight size={20} />
               </button>
             </motion.div>
           )}

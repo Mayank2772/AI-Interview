@@ -6,6 +6,10 @@ import InterviewPage from "./pages/InterviewPage"
 import axios from "axios";
 import { useDispatch } from "react-redux";
 import { setUserData } from "./redux/userSlice";
+import InterviewHistory from "./pages/InterviewHistory";
+import InterviewReport from "./pages/InterviewReport";
+import Pricing from "./pages/Pricing";
+import ThankYou from "./pages/ThankYou";
 export const ServerUrl = "http://localhost:8000";
 const App = () => {
   const dispatch = useDispatch();
@@ -30,6 +34,10 @@ const App = () => {
       <Route path="/" element={<Home />} />
       <Route path="/auth" element={<Auth />} />
       <Route path="/interview" element={<InterviewPage />} />
+      <Route path="/history" element={<InterviewHistory/>} />
+      <Route path="/pricing" element={<Pricing/>} />
+      <Route path="/report/:id" element={<InterviewReport />} />
+      <Route path="/thank-you" element={<ThankYou />} />
     </Routes>
   );
 };

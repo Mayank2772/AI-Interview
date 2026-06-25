@@ -80,3 +80,47 @@ export const features = [
     desc: "Track progress with performance graphs and topic analysis.",
   },
 ];
+
+export const plans = [
+  {
+    id:"Free",
+    name:"Free",
+    price: "₹0",
+    credits:100,
+    description: "Perfect for beginners starting interview preparation.",
+    features: [
+      "100 AI Interview Credits",
+      "Basic Performance Report",
+      "Voice Interview Access",
+      "Limited History Tracking",
+    ],
+    default:true,
+  },
+  {
+    id:"Basic",
+    name:"Starter Pack",
+    price: "₹100",
+    credits:150,
+    description: "Great for focused practicing and skill improvement",
+    features: [
+      "150 AI Interview Credits",
+      "Detailed Feedback",
+      "Performace Analytics",
+      "Full Interview History",
+    ],
+  },
+  {
+    id:"Pro",
+    name:"Pro Pack",
+    price: "₹500",
+    credits:650,
+    description: "Perfect for beginners starting interview preparation.",
+    features: [
+      "650 AI Interview Credits",
+      "Advanced AI Feedback",
+      "Skill Trend Analysis",
+      "Priority AI Processing",
+    ],
+    badge: "Best Value"
+  },
+]
