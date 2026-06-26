@@ -85,7 +85,7 @@ const LoginPage = () => {
         initial={{ opacity: 0, y: 35 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.5 }}
-        className="w-full max-w-5xl bg-white rounded-[32px] shadow-2xl border border-gray-200 overflow-hidden"
+        className="w-full max-w-5xl bg-white rounded-4xl shadow-2xl border border-gray-200 overflow-hidden"
       >
         <div className="grid lg:grid-cols-[0.95fr_1.05fr]">
           <div className="bg-gray-50 border-b lg:border-b-0 lg:border-r border-gray-200 p-8 sm:p-10 flex flex-col justify-between gap-10">
