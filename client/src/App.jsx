@@ -12,6 +12,8 @@ import Pricing from "./pages/Pricing";
 import ThankYou from "./pages/ThankYou";
 import LogoutPage from "./pages/LogoutPage";
 import LoginPage from "./pages/LoginPage";
+import ForgotPassword from "./pages/ForgotPassword";
+import ResetPassword from "./pages/ResetPassword";
 export const ServerUrl = "http://localhost:8000";
 const App = () => {
   const dispatch = useDispatch();
@@ -43,6 +45,8 @@ const App = () => {
       <Route path="/logout" element={<LogoutPage />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/signup" element={<LoginPage />} />
+      <Route path="/forgot-password" element={<ForgotPassword />} />
+      <Route path="/reset-password/:token" element={<ResetPassword />} />
     </Routes>
   );
 };

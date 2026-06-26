@@ -401,7 +401,7 @@ const Step2Interview = ({ interviewData, onFinish }) => {
               <p className="text-emerald-700 font-medium mb-4">{feedback}</p>
               <button
                 onClick={handleNext}
-                className="w-full bg-gradient-to-r from-emerald-600 to-teal-500 text-white py-3 rounded-xl shadow-md hover:opacity-90 transition flex items-center justify-center gap-1"
+                className="w-full bg-linear-to-r from-emerald-600 to-teal-500 text-white py-3 rounded-xl shadow-md hover:opacity-90 transition flex items-center justify-center gap-1"
               >
                 Next Question <BsArrowRight size={20} />
               </button>
@@ -410,7 +410,7 @@ const Step2Interview = ({ interviewData, onFinish }) => {
               <p className="text-emerald-700 font-medium mb-4">{feedback}</p>
               <button
                 onClick={handleNext}
-                className="w-full bg-gradient-to-r from-emerald-600 to-teal-500 text-white py-3 rounded-xl shadow-md hover:opacity-90 transition flex items-center justify-center gap-1"
+                className="w-full bg-linear-to-r from-emerald-600 to-teal-500 text-white py-3 rounded-xl shadow-md hover:opacity-90 transition flex items-center justify-center gap-1"
               >
                 Submit All Questions<BsArrowRight size={20} />
               </button>

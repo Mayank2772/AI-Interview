@@ -8,6 +8,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import axios from "axios";
 import { ServerUrl } from "../App";
 import { setUserData } from "../redux/userSlice";
+import { FaArrowLeft } from "react-icons/fa";
 const LoginPage = () => {
   const location = useLocation();
   const [isSignup, setIsSignup] = useState(location.pathname === "/signup");
@@ -80,7 +81,13 @@ const LoginPage = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#f3f3f3] flex items-center justify-center px-5 py-16">
+    <div className="min-h-screen gap-12 bg-[#f3f3f3] flex items-center justify-center px-5 py-16">
+      <button
+        onClick={() => navigate("/")}
+        className="mt-2.5 md:p-3 rounded-full bg-gray-300 shadow hover:shadow-md transition"
+      >
+        <FaArrowLeft className="text-gray-800 cursor-pointer" size={25} />
+      </button>
       <motion.div
         initial={{ opacity: 0, y: 35 }}
         animate={{ opacity: 1, y: 0 }}
@@ -236,6 +243,14 @@ const LoginPage = () => {
               >
                 {isSignup ? "Create Account" : "Login"}
               </motion.button>
+              <div className="text-right">
+                <span
+                  onClick={() => navigate("/forgot-password")}
+                  className="inline-block text-sm cursor-pointer hover:text-blue-500"
+                >
+                  Forgot Password?
+                </span>
+              </div>
             </form>
 
             <div className="flex items-center gap-4 my-8">

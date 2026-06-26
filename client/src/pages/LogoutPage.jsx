@@ -143,7 +143,7 @@ const LogoutPage = () => {
               <motion.button
                 whileHover={{ scale: 1.03 }}
                 whileTap={{ scale: 0.98 }}
-                onClick={() => navigate(loggedOut ? "/auth" : "/")}
+                onClick={() => navigate(loggedOut ? "/login" : "/")}
                 className="flex-1 cursor-pointer bg-white border border-gray-300 text-gray-700 py-4 px-6 rounded-2xl hover:bg-gray-50 transition font-semibold flex items-center justify-center gap-2"
               >
                 {loggedOut ? (
