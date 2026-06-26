@@ -13,7 +13,11 @@ const userSchema = new mongoose.Schema({
     credits:{
         type:Number,
         default:100
-    }
+    },
+    password:{
+        type:String,
+        default:null
+    },
 },{timestamps:true})
 
 const User = mongoose.model("User",userSchema)
