@@ -1,6 +1,8 @@
 import genToken from "../config/token.js";
 import User from "../models/usermodel.js";
 import bcrypt from "bcrypt";
+import jwt from "jsonwebtoken";
+import transporter from "../config/mail.js";
 export const googleAuth = async (req, res) => {
   try {
     const { name, email } = req.body;
@@ -38,13 +40,13 @@ export const signup = async (req, res) => {
     });
     const token = await genToken(newUser._id);
     res.cookie("token", token, {
-        httpOnly: true,
-        secure: false,
-        sameSite: "strict",
-        maxAge: 7 * 24 * 60 * 60 * 1000,
+      httpOnly: true,
+      secure: false,
+      sameSite: "strict",
+      maxAge: 7 * 24 * 60 * 60 * 1000,
     });
     return res.status(201).json(newUser);
-} catch (error) {
+  } catch (error) {
     return res.status(500).json({ message: `Signup Error ${error.message}` });
   }
 };
@@ -55,7 +57,7 @@ export const login = async (req, res) => {
     if (!user) {
       return res.status(400).json({ message: "User Not Found" });
     }
-    const isMatch = await bcrypt.compare(password,user.password);
+    const isMatch = await bcrypt.compare(password, user.password);
     if (!isMatch) {
       return res.status(400).json({ message: "Invalid Credentials" });
     }
@@ -80,3 +82,146 @@ export const logout = async (req, res) => {
     return res.status(500).json({ message: `Logout Error ${error}` });
   }
 };
+export const forgotPassword = async (req, res) => {
+  try {
+    const { email } = req.body;
+
+    if (!email) {
+      return res.status(400).json({
+        success: false,
+        message: "Email is required",
+      });
+    }
+
+    const user = await User.findOne({ email });
+    if (!user) {
+      return res.status(200).json({
+        success: true,
+        message: "If an account exists, a password reset link has been sent.",
+      });
+    }
+
+    const token = jwt.sign({ id: user._id }, process.env.JWT_SECRET, {
+      expiresIn: "15m",
+    });
+    const clientUrl = process.env.CLIENT_URL || "http://localhost:5173";
+    const resetLink = `${clientUrl}/reset-password/${token}`;
+
+    await transporter.sendMail({
+      from: process.env.EMAIL,
+      to: user.email,
+      subject: "Reset Your Password",
+      html: `
+        <div style="font-family: Arial, sans-serif; background:#f4f4f5; padding:32px;">
+          <div style="max-width:560px; margin:0 auto; background:#ffffff; border-radius:16px; padding:32px; border:1px solid #e5e7eb;">
+            <h2 style="margin:0 0 12px; color:#111827; font-size:24px;">
+              Reset your Interview.AI password
+            </h2>
+            <p style="margin:0 0 16px; color:#4b5563; font-size:15px; line-height:1.6;">
+              We received a request to reset the password for your Interview.AI account.
+            </p>
+            <p style="margin:0 0 24px; color:#4b5563; font-size:15px; line-height:1.6;">
+              Click the button below to create a new password.
+            </p>
+            <a href="${resetLink}" style="display:inline-block; padding:13px 22px; background:#111827; color:#ffffff; text-decoration:none; border-radius:10px; font-weight:600; font-size:15px;">
+              Reset Password
+            </a>
+            <p style="margin:24px 0 0; color:#6b7280; font-size:14px; line-height:1.6;">
+              This link will expire in <strong>15 minutes</strong>.
+            </p>
+            <p style="margin:12px 0 0; color:#6b7280; font-size:14px; line-height:1.6;">
+              If you did not request this password reset, you can safely ignore this email.
+            </p>
+            <div style="margin-top:28px; padding-top:20px; border-top:1px solid #e5e7eb;">
+              <p style="margin:0; color:#9ca3af; font-size:12px;">
+                Interview.AI
+              </p>
+            </div>
+          </div>
+        </div>
+      `,
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: "Password reset link sent successfully.",
+    });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: error.message,
+    });
+  }
+};
+export const verifyResetToken = async (req, res) => {
+  try {
+    const { token } = req.params;
+    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    const user = await User.findById(decoded.id);
+
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: "User not found",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Reset link verified",
+    });
+  } catch (error) {
+    return res.status(400).json({
+      success: false,
+      message: "Reset link is invalid or expired",
+    });
+  }
+};
+export const resetPassword = async (req, res) => {
+  try {
+    const { token } = req.params;
+    const { password } = req.body;
+
+    if (!password) {
+      return res.status(400).json({
+        success: false,
+        message: "Password is required",
+      });
+    }
+
+    if (password.length < 6) {
+      return res.status(400).json({
+        success: false,
+        message: "Password must be at least 6 characters long",
+      });
+    }
+
+    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    const hashedPassword = await bcrypt.hash(password, 10);
+
+    const user = await User.findByIdAndUpdate(
+      decoded.id,
+      { password: hashedPassword },
+      { new: true },
+    );
+
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: "User not found",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Password reset successfully",
+    });
+  } catch (error) {
+    return res.status(400).json({
+      success: false,
+      message: "Reset link is invalid or expired",
+    });
+  }
+};
+
+
