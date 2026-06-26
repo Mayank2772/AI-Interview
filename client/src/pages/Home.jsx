@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React from "react";
 import Navbar from "../components/Navbar";
 import { useSelector } from "react-redux";
 import { motion } from "motion/react";
@@ -17,7 +17,6 @@ import { images } from "../assets/assetsData";
 import { features } from "../assets/assetsData";
 const Home = () => {
   const { userData } = useSelector((state) => state.user);
-  const [showAuth, setShowAuth] = useState(false);
   const navigate = useNavigate();
   return (
     <div className="min-h-screen bg-[#f3f3f3] flex flex-col">
@@ -56,7 +55,7 @@ const Home = () => {
             <motion.button
               onClick={() => {
                 if (!userData) {
-                  setShowAuth(true);
+                  navigate("/login");
                   return;
                 }
                 navigate("/interview");
@@ -71,7 +70,7 @@ const Home = () => {
             <motion.button
               onClick={() => {
                 if (!userData) {
-                  setShowAuth(true);
+                  navigate("/login");
                   return;
                 }
                 navigate("/history");
@@ -184,7 +183,6 @@ const Home = () => {
           </div>
         </div>
       </div>
-      {showAuth && <AuthModel onClose={() => setShowAuth(false)} />}
     </div>
   );
 };

@@ -2,7 +2,7 @@ import React, { useEffect } from "react";
 import { Route, Routes } from "react-router-dom";
 import Home from "./pages/Home";
 import Auth from "./pages/Auth";
-import InterviewPage from "./pages/InterviewPage"
+import InterviewPage from "./pages/InterviewPage";
 import axios from "axios";
 import { useDispatch } from "react-redux";
 import { setUserData } from "./redux/userSlice";
@@ -10,6 +10,8 @@ import InterviewHistory from "./pages/InterviewHistory";
 import InterviewReport from "./pages/InterviewReport";
 import Pricing from "./pages/Pricing";
 import ThankYou from "./pages/ThankYou";
+import LogoutPage from "./pages/LogoutPage";
+import LoginPage from "./pages/LoginPage";
 export const ServerUrl = "http://localhost:8000";
 const App = () => {
   const dispatch = useDispatch();
@@ -34,10 +36,13 @@ const App = () => {
       <Route path="/" element={<Home />} />
       <Route path="/auth" element={<Auth />} />
       <Route path="/interview" element={<InterviewPage />} />
-      <Route path="/history" element={<InterviewHistory/>} />
-      <Route path="/pricing" element={<Pricing/>} />
+      <Route path="/history" element={<InterviewHistory />} />
+      <Route path="/pricing" element={<Pricing />} />
       <Route path="/report/:id" element={<InterviewReport />} />
       <Route path="/thank-you" element={<ThankYou />} />
+      <Route path="/logout" element={<LogoutPage />} />
+      <Route path="/login" element={<LoginPage />} />
+      <Route path="/signup" element={<LoginPage />} />
     </Routes>
   );
 };
