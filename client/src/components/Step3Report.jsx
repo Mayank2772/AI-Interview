@@ -1,9 +1,10 @@
 import React from "react";
 import { FaArrowLeft } from "react-icons/fa";
-import { Navigate, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import { buildStyles, CircularProgressbar } from "react-circular-progressbar";
 import "react-circular-progressbar/dist/styles.css";
+import { jsPDF } from "jspdf";
 import {
   Area,
   AreaChart,
@@ -13,17 +14,16 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import jsPDF from "jspdf";
-import autoTable from "jspdf-autotable";
+
 const Step3Report = ({ report }) => {
+  const navigate = useNavigate();
   if (!report) {
     return (
       <div className="min-h-screen flex items-center justify-center">
-        <p className="text-gary-500 text-lg">Loading Report...</p>
+        <p className="text-gray-500 text-lg">Loading Report...</p>
       </div>
     );
   }
-  const navigate = useNavigate();
   const {
     finalScore = 0,
     confidence = 0,
@@ -69,205 +69,408 @@ const Step3Report = ({ report }) => {
   }
   const score = finalScore;
   const percentage = (score / 10) * 100;
+const downloadPDF = () => {
+  const doc = new jsPDF("p", "mm", "a4");
 
-  const downloadPDF = () => {
-    const doc = new jsPDF("p", "mm", "a4");
+  const pageW = doc.internal.pageSize.getWidth();
+  const pageH = doc.internal.pageSize.getHeight();
+  const margin = 14;
+  const contentW = pageW - margin * 2;
 
-    const pageWidth = doc.internal.pageSize.getWidth();
-    const pageHeight = doc.internal.pageSize.getHeight();
+  const c = {
+    ink: [17, 24, 39],
+    text: [55, 65, 81],
+    muted: [107, 114, 128],
+    line: [229, 231, 235],
+    paper: [248, 250, 252],
+    card: [255, 255, 255],
+    green: [22, 163, 74],
+    greenSoft: [240, 253, 244],
+    greenLine: [187, 247, 208],
+    amber: [245, 158, 11],
+    red: [239, 68, 68],
+  };
 
-    const margin = 15;
-    const contentWidth = pageWidth - margin * 2;
+  const rgb = (type, value) => doc[type](value[0], value[1], value[2]);
+  const scoreValue = (value) => Math.max(0, Math.min(10, Number(value) || 0));
+  const cleanText = (value, fallback = "") =>
+    String(value || fallback)
+      .replace(/\s+/g, " ")
+      .trim();
+  const answerText = (q) =>
+    cleanText(
+      q.answer || q.userAnswer || q.user_answer || q.response || q.userResponse,
+      "No answer submitted by the user"
+    );
 
-    let currentY = 20;
+  const scoreColor = (value) => {
+    const s = scoreValue(value);
+    if (s >= 8) return c.green;
+    if (s >= 5) return c.amber;
+    return c.red;
+  };
 
-    // ================= HEADER =================
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(22);
-    doc.setTextColor(34, 197, 94);
+  const scoreMessage = () => {
+    if (finalScore >= 8) return "Excellent clarity and structured responses.";
+    if (finalScore >= 5) return "Good foundation. Improve structure and confidence.";
+    return "Focus on clarity, confidence, and stronger examples.";
+  };
 
-    doc.text("AI Interview Performance Report", pageWidth / 2, currentY, {
-      align: "center",
-    });
-
-    currentY += 8;
-
-    doc.setDrawColor(34, 197, 94);
-    doc.setLineWidth(0.5);
-    doc.line(margin, currentY, pageWidth - margin, currentY);
-
-    currentY += 12;
-
-    // ================= SCORE CARD =================
-
-    doc.setFillColor(240, 253, 244);
-    doc.roundedRect(margin, currentY, contentWidth, 25, 4, 4, "F");
-
-    doc.setFontSize(12);
-    doc.setTextColor(100);
-
-    doc.text("Overall Performance", pageWidth / 2, currentY + 8, {
-      align: "center",
-    });
-
-    doc.setFontSize(24);
-    doc.setTextColor(0);
-
-    doc.text(`${finalScore}/10`, pageWidth / 2, currentY + 18, {
-      align: "center",
-    });
-
-    currentY += 35;
-
-    // ================= SKILLS =================
-
-    doc.setFontSize(14);
-    doc.setFont("helvetica", "bold");
-    doc.text("Skill Evaluation", margin, currentY);
-
-    currentY += 8;
-
-    const cardWidth = (contentWidth - 10) / 3;
-
-    const skills = [
-      { label: "Confidence", value: confidence },
-      { label: "Communication", value: communication },
-      { label: "Correctness", value: correctness },
-    ];
-
-    skills.forEach((skill, index) => {
-      const x = margin + index * (cardWidth + 5);
-
-      doc.setFillColor(249, 250, 251);
-      doc.roundedRect(x, currentY, cardWidth, 22, 3, 3, "F");
-
-      doc.setFontSize(10);
-      doc.setTextColor(120);
-      doc.text(skill.label, x + cardWidth / 2, currentY + 8, {
-        align: "center",
-      });
-
-      doc.setFontSize(16);
-      doc.setTextColor(34, 197, 94);
-
-      doc.text(`${skill.value}/10`, x + cardWidth / 2, currentY + 17, {
-        align: "center",
-      });
-    });
-
-    currentY += 35;
-
-    // ================= ADVICE =================
-
-    let advice = "";
-
+  const advice = () => {
     if (finalScore >= 8) {
-      advice =
-        "Excellent performance. Maintain confidence and structure. Continue refining clarity and supporting answers with strong real-world examples.";
-    } else if (finalScore >= 5) {
-      advice =
-        "Good foundation shown. Improve clarity and structure. Practice delivering concise, confident answers with stronger supporting examples.";
-    } else {
-      advice =
-        "Significant improvement required. Focus on structured thinking, clarity, and confident delivery. Practice answering aloud regularly.";
+      return "Strong performance. Keep your answers structured and continue adding measurable examples from real projects to make your responses more memorable.";
     }
+    if (finalScore >= 5) {
+      return "Good base. Practice concise answers, reduce filler words, and support each response with one clear project or work example.";
+    }
+    return "Practice is needed. Use a simple structure: situation, action, result. Speak answers aloud and keep them focused on the question.";
+  };
 
-    const splitAdvice = doc.splitTextToSize(advice, contentWidth - 20);
-
-    const adviceHeight = splitAdvice.length * 6 + 18;
-
-    doc.setFillColor(255, 255, 255);
-    doc.setDrawColor(220);
-
-    doc.roundedRect(margin, currentY, contentWidth, adviceHeight, 4, 4);
-
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(13);
-
-    doc.text("Professional Advice", margin + 8, currentY + 8);
-
+  const footer = () => {
+    const page = doc.internal.getNumberOfPages();
+    rgb("setDrawColor", c.line);
+    doc.line(margin, pageH - 14, pageW - margin, pageH - 14);
     doc.setFont("helvetica", "normal");
-    doc.setFontSize(11);
+    doc.setFontSize(8);
+    rgb("setTextColor", c.muted);
+    doc.text("Interview.AI Performance Report", margin, pageH - 8);
+    doc.text(`Page ${page}`, pageW - margin, pageH - 8, { align: "right" });
+  };
 
-    doc.text(splitAdvice, margin + 8, currentY + 18);
+  const pageBackground = () => {
+    rgb("setFillColor", c.paper);
+    doc.rect(0, 0, pageW, pageH, "F");
+  };
 
-    currentY += adviceHeight + 15;
+  const newPage = () => {
+    footer();
+    doc.addPage();
+    pageBackground();
+    return 20;
+  };
 
-    // ================= QUESTIONS =================
+  const ensure = (y, height) => (y + height > pageH - 22 ? newPage() : y);
 
+  const progress = (x, y, w, value) => {
+    const s = scoreValue(value);
+    rgb("setFillColor", c.line);
+    doc.roundedRect(x, y, w, 3.4, 1.7, 1.7, "F");
+    rgb("setFillColor", scoreColor(s));
+    doc.roundedRect(x, y, (w * s) / 10, 3.4, 1.7, 1.7, "F");
+  };
+
+  const sectionTitle = (title, y) => {
     doc.setFont("helvetica", "bold");
     doc.setFontSize(15);
+    rgb("setTextColor", c.ink);
+    doc.text(title, margin, y);
+    rgb("setFillColor", c.green);
+    doc.roundedRect(margin, y + 3, 18, 2, 1, 1, "F");
+  };
 
-    doc.text("Question Analysis", margin, currentY);
+  const drawSnapshot = (y) => {
+    const totalQuestions = questionWiseScore.length;
+    const answeredQuestions = questionWiseScore.filter(
+      (q) => answerText(q).trim() !== "" && answerText(q) !== "No answer submitted by the user"
+    ).length;
+    const skippedQuestions = totalQuestions - answeredQuestions;
+    const averageScore =
+      totalQuestions > 0
+        ? (
+            questionWiseScore.reduce((sum, q) => sum + scoreValue(q.score), 0) /
+            totalQuestions
+          ).toFixed(1)
+        : "0.0";
+    const snapshotH = 52;
 
-    currentY += 10;
+    y = ensure(y, snapshotH);
 
-    questionWiseScore.forEach((q, index) => {
-      const questionText = q.question || "Question not available";
+    rgb("setFillColor", c.card);
+    rgb("setDrawColor", c.line);
+    doc.roundedRect(margin, y, contentW, snapshotH, 6, 6, "FD");
 
-      const feedbackText = q.feedback || "No feedback available";
+    rgb("setFillColor", c.greenSoft);
+    doc.roundedRect(margin + 8, y + 8, 34, 34, 5, 5, "F");
 
-      const questionLines = doc.splitTextToSize(
-        questionText,
-        contentWidth - 20,
-      );
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(22);
+    rgb("setTextColor", c.green);
+    doc.text(`${averageScore}`, margin + 25, y + 24, { align: "center" });
 
-      const feedbackLines = doc.splitTextToSize(
-        feedbackText,
-        contentWidth - 20,
-      );
+    doc.setFontSize(8);
+    rgb("setTextColor", c.muted);
+    doc.text("AVG SCORE", margin + 25, y + 32, { align: "center" });
 
-      const cardHeight =
-        28 + questionLines.length * 5 + feedbackLines.length * 5;
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(12);
+    rgb("setTextColor", c.ink);
+    doc.text("Interview Snapshot", margin + 50, y + 13);
 
-      // page break
-      if (currentY + cardHeight > pageHeight - 20) {
-        doc.addPage();
-        currentY = 20;
-      }
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(9);
+    rgb("setTextColor", c.text);
+    doc.text(
+      "A quick read before the detailed question-by-question breakdown.",
+      margin + 50,
+      y + 21
+    );
 
-      doc.setFillColor(249, 250, 251);
-      doc.roundedRect(margin, currentY, contentWidth, cardHeight, 4, 4, "F");
+    const statY = y + 34;
+    const stats = [
+      ["Questions", totalQuestions],
+      ["Answered", answeredQuestions],
+      ["Skipped", skippedQuestions],
+      ["Avg Score", `${averageScore}/10`],
+    ];
 
-      // Header row
+    stats.forEach(([label, value], index) => {
+      const x = margin + 50 + index * 31;
       doc.setFont("helvetica", "bold");
-      doc.setFontSize(12);
-
-      doc.text(`Question ${index + 1}`, margin + 8, currentY + 8);
-
-      doc.setTextColor(34, 197, 94);
-
-      doc.text(`${q.score ?? 0}/10`, pageWidth - margin - 8, currentY + 8, {
-        align: "right",
-      });
-
-      doc.setTextColor(0);
-
-      // Question
       doc.setFontSize(10);
-      doc.setFont("helvetica", "bold");
-
-      doc.text("Question:", margin + 8, currentY + 18);
-
-      doc.setFont("helvetica", "normal");
-
-      doc.text(questionLines, margin + 30, currentY + 18);
-
-      const feedbackStart = currentY + 18 + questionLines.length * 5 + 6;
-
-      doc.setFont("helvetica", "bold");
-
-      doc.text("Feedback:", margin + 8, feedbackStart);
+      rgb("setTextColor", index === 2 && skippedQuestions > 0 ? c.red : c.green);
+      doc.text(String(value), x, statY);
 
       doc.setFont("helvetica", "normal");
-
-      doc.text(feedbackLines, margin + 30, feedbackStart);
-
-      currentY += cardHeight + 8;
+      doc.setFontSize(7.5);
+      rgb("setTextColor", c.muted);
+      doc.text(label, x, statY + 6);
     });
 
-    doc.save("AI_Interview_Report.pdf");
+    return y + snapshotH + 18;
   };
+
+  pageBackground();
+  let y = 18;
+  const final = scoreValue(finalScore);
+
+  // Header
+  rgb("setFillColor", c.card);
+  rgb("setDrawColor", c.line);
+  doc.roundedRect(margin, y, contentW, 42, 6, 6, "FD");
+
+  rgb("setFillColor", c.green);
+  doc.roundedRect(margin, y, 5, 42, 3, 3, "F");
+
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(20);
+  rgb("setTextColor", c.ink);
+  doc.text("Interview.AI Report", margin + 12, y + 15);
+
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(10);
+  rgb("setTextColor", c.muted);
+  doc.text("AI-powered interview performance summary", margin + 12, y + 24);
+  doc.text(scoreMessage(), margin + 12, y + 32);
+
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(30);
+  rgb("setTextColor", scoreColor(final));
+  doc.text(`${final}/10`, pageW - margin - 10, y + 21, { align: "right" });
+
+  doc.setFontSize(9);
+  rgb("setTextColor", c.muted);
+  doc.text("Overall Score", pageW - margin - 10, y + 31, { align: "right" });
+
+  y += 55;
+
+  // Score summary
+  const metricGap = 5;
+  const metricW = (contentW - metricGap * 2) / 3;
+  const metrics = [
+    { label: "Confidence", value: confidence },
+    { label: "Communication", value: communication },
+    { label: "Correctness", value: correctness },
+  ];
+
+  metrics.forEach((item, index) => {
+    const x = margin + index * (metricW + metricGap);
+    rgb("setFillColor", c.card);
+    rgb("setDrawColor", c.line);
+    doc.roundedRect(x, y, metricW, 32, 5, 5, "FD");
+
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(9);
+    rgb("setTextColor", c.muted);
+    doc.text(item.label, x + 6, y + 9);
+
+    doc.setFontSize(18);
+    rgb("setTextColor", scoreColor(item.value));
+    doc.text(`${scoreValue(item.value)}/10`, x + 6, y + 21);
+
+    progress(x + 6, y + 25, metricW - 12, item.value);
+  });
+
+  y += 45;
+
+  // Advice
+  sectionTitle("Professional Advice", y);
+  y += 9;
+
+  const adviceLines = doc.splitTextToSize(advice(), contentW - 20);
+  const adviceH = adviceLines.length * 5 + 20;
+  rgb("setFillColor", c.greenSoft);
+  rgb("setDrawColor", c.greenLine);
+  doc.roundedRect(margin, y, contentW, adviceH, 5, 5, "FD");
+
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(10);
+  rgb("setTextColor", c.green);
+  doc.text("Recommended next step", margin + 8, y + 10);
+
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(9.5);
+  rgb("setTextColor", c.text);
+  doc.text(adviceLines, margin + 8, y + 18);
+  y += adviceH + 18;
+
+  // Snapshot
+  y = drawSnapshot(y);
+
+  // Question analysis starts fresh so its heading never gets stranded.
+  y = newPage();
+  sectionTitle("Question Analysis", y);
+  y += 12;
+
+  questionWiseScore.forEach((q, index) => {
+    const qScore = scoreValue(q.score);
+
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(9.2);
+    const questionLines = doc.splitTextToSize(
+      cleanText(q.question, "Question not available"),
+      contentW - 18
+    );
+
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(9.2);
+    const answerLines = doc.splitTextToSize(answerText(q), contentW - 26);
+
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(9.2);
+    const feedbackLines = doc.splitTextToSize(
+      cleanText(q.feedback, "No feedback available for this question"),
+      contentW - 18
+    );
+    const lineH = 4.8;
+    const maxFirstPageAnswerLines = 21;
+    const maxContinueAnswerLines = 30;
+
+    let answerIndex = 0;
+    let segment = 0;
+
+    while (answerIndex < answerLines.length || segment === 0) {
+      const isFirstSegment = segment === 0;
+      const maxLines = isFirstSegment
+        ? maxFirstPageAnswerLines
+        : maxContinueAnswerLines;
+      const answerChunk = answerLines.slice(answerIndex, answerIndex + maxLines);
+      const nextAnswerIndex = answerIndex + answerChunk.length;
+      const hasMoreAnswer = nextAnswerIndex < answerLines.length;
+      const shouldDrawFeedback = !hasMoreAnswer;
+
+      const questionBlockH = isFirstSegment
+        ? 16 + questionLines.length * lineH
+        : 0;
+      const answerBoxH = answerChunk.length * lineH + 13;
+      const feedbackBlockH = shouldDrawFeedback
+        ? 14 + feedbackLines.length * lineH
+        : 8;
+      const cardH = 25 + questionBlockH + answerBoxH + feedbackBlockH + 12;
+
+      y = ensure(y, cardH);
+
+      rgb("setFillColor", c.card);
+      rgb("setDrawColor", c.line);
+      doc.roundedRect(margin, y, contentW, cardH, 5, 5, "FD");
+
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(12);
+      rgb("setTextColor", c.ink);
+      doc.text(
+        isFirstSegment ? `Question ${index + 1}` : `Question ${index + 1} continued`,
+        margin + 8,
+        y + 11
+      );
+
+      rgb("setFillColor", c.greenSoft);
+      doc.roundedRect(pageW - margin - 30, y + 5, 22, 8, 4, 4, "F");
+      doc.setFontSize(8.5);
+      rgb("setTextColor", scoreColor(qScore));
+      doc.text(`${qScore}/10`, pageW - margin - 19, y + 10.5, {
+        align: "center",
+      });
+
+      let innerY = y + 22;
+
+      if (isFirstSegment) {
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(8.5);
+        rgb("setTextColor", c.green);
+        doc.text("QUESTION", margin + 8, innerY);
+
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(9.2);
+        rgb("setTextColor", c.text);
+        doc.text(questionLines, margin + 8, innerY + 6);
+        innerY += questionLines.length * lineH + 14;
+      }
+
+      rgb("setFillColor", [249, 250, 251]);
+      rgb("setDrawColor", c.line);
+      doc.roundedRect(
+        margin + 8,
+        innerY - 6,
+        contentW - 16,
+        answerBoxH,
+        4,
+        4,
+        "FD"
+      );
+
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(8.5);
+      rgb("setTextColor", c.green);
+      doc.text(
+        isFirstSegment ? "YOUR ANSWER" : "YOUR ANSWER CONTINUED",
+        margin + 12,
+        innerY
+      );
+
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(9.2);
+      rgb("setTextColor", c.text);
+      doc.text(answerChunk, margin + 12, innerY + 6);
+      innerY += answerBoxH + 8;
+
+      if (hasMoreAnswer) {
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(8);
+        rgb("setTextColor", c.muted);
+        doc.text("Answer continues on the next page.", margin + 8, innerY);
+      } else {
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(8.5);
+        rgb("setTextColor", c.green);
+        doc.text("AI FEEDBACK", margin + 8, innerY);
+
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(9.2);
+        rgb("setTextColor", c.text);
+        doc.text(feedbackLines, margin + 8, innerY + 6);
+      }
+
+      y += cardH + 8;
+      answerIndex = nextAnswerIndex;
+      segment += 1;
+    }
+  });
+
+  footer();
+  doc.save("InterviewAI_Report.pdf");
+};
+
+
+
 
   return (
     <div className="min-h-screen bg-linear-to-br from-gray-50 to-green-50 px-4 sm:px-6 lg:px-10 py-8">
@@ -391,7 +594,6 @@ const Step3Report = ({ report }) => {
               </div>
             </div>
           </motion.div>
-
         </div>
         <div className="lg:col-span-2 space-y-6">
           <motion.div

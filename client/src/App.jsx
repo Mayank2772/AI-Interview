@@ -40,11 +40,10 @@ const App = () => {
   return (
     <Routes>
       {/* Public */}
-      <Route path="*" element={<NotFound />} />
       <Route path="/" element={<Home />} />
       <Route path="/pricing" element={<ProtectedRoute><Pricing /></ProtectedRoute>} />
 
-      <Route path="/auth" element={<ProtectedRoute><Auth /></ProtectedRoute>} />
+      <Route path="/auth" element={<GuestRoute><Auth /></GuestRoute>} />
       <Route path="/interview" element={<ProtectedRoute><InterviewPage /></ProtectedRoute>} />
       <Route path="/history" element={<ProtectedRoute><InterviewHistory /></ProtectedRoute>} />
       <Route path="/report/:id" element={<ProtectedRoute><InterviewReport /></ProtectedRoute>} />
@@ -55,6 +54,7 @@ const App = () => {
       <Route path="/signup" element={<GuestRoute><LoginPage /></GuestRoute>} />
       <Route path="/forgot-password" element={<GuestRoute><ForgotPassword /></GuestRoute>} />
       <Route path="/reset-password/:token" element={<GuestRoute><ResetPassword /></GuestRoute>} />
+      <Route path="*" element={<NotFound />} />
     </Routes>
   );
 };
