@@ -14,7 +14,11 @@ import LogoutPage from "./pages/LogoutPage";
 import LoginPage from "./pages/LoginPage";
 import ForgotPassword from "./pages/ForgotPassword";
 import ResetPassword from "./pages/ResetPassword";
+import GuestRoute from "./components/GuestRoute";
+import ProtectedRoute from "./components/ProtectedRoute";
+import InterviewCompletedRoute from "./components/InterviewCompletedRoute";
 export const ServerUrl = "http://localhost:8000";
+import NotFound from "./pages/NotFound";
 const App = () => {
   const dispatch = useDispatch();
   useEffect(() => {
@@ -35,18 +39,22 @@ const App = () => {
 
   return (
     <Routes>
+      {/* Public */}
+      <Route path="*" element={<NotFound />} />
       <Route path="/" element={<Home />} />
-      <Route path="/auth" element={<Auth />} />
-      <Route path="/interview" element={<InterviewPage />} />
-      <Route path="/history" element={<InterviewHistory />} />
-      <Route path="/pricing" element={<Pricing />} />
-      <Route path="/report/:id" element={<InterviewReport />} />
-      <Route path="/thank-you" element={<ThankYou />} />
-      <Route path="/logout" element={<LogoutPage />} />
-      <Route path="/login" element={<LoginPage />} />
-      <Route path="/signup" element={<LoginPage />} />
-      <Route path="/forgot-password" element={<ForgotPassword />} />
-      <Route path="/reset-password/:token" element={<ResetPassword />} />
+      <Route path="/pricing" element={<ProtectedRoute><Pricing /></ProtectedRoute>} />
+
+      <Route path="/auth" element={<ProtectedRoute><Auth /></ProtectedRoute>} />
+      <Route path="/interview" element={<ProtectedRoute><InterviewPage /></ProtectedRoute>} />
+      <Route path="/history" element={<ProtectedRoute><InterviewHistory /></ProtectedRoute>} />
+      <Route path="/report/:id" element={<ProtectedRoute><InterviewReport /></ProtectedRoute>} />
+      <Route path="/logout" element={<ProtectedRoute><LogoutPage /></ProtectedRoute>} />
+      <Route path="/thank-you" element={<InterviewCompletedRoute><ThankYou /></InterviewCompletedRoute>} />
+      {/* Guest */}
+      <Route path="/login" element={<GuestRoute><LoginPage /></GuestRoute>} />
+      <Route path="/signup" element={<GuestRoute><LoginPage /></GuestRoute>} />
+      <Route path="/forgot-password" element={<GuestRoute><ForgotPassword /></GuestRoute>} />
+      <Route path="/reset-password/:token" element={<GuestRoute><ResetPassword /></GuestRoute>} />
     </Routes>
   );
 };

@@ -253,22 +253,29 @@ const Step2Interview = ({ interviewData, onFinish }) => {
     }, 500);
   };
 
-  const finishInterview = async (params) => {
-    stopMic();
-    setIsMicOn(false);
-    try {
-      const result = await axios.post(
-        ServerUrl + "/api/interview/finish",
-        { interviewId },
-        { withCredentials: true },
-      );
-      onFinish(result.data);
-      navigate('/thank-you')
-      
-    } catch (error) {
-      console.log(error);
-    }
-  };
+const finishInterview = async () => {
+  stopMic();
+  setIsMicOn(false);
+
+  try {
+    const result = await axios.post(
+      ServerUrl + "/api/interview/finish",
+      { interviewId },
+      { withCredentials: true }
+    );
+
+    onFinish(result.data);
+
+    navigate("/thank-you", {
+      replace: true,
+      state: {
+        interviewCompleted: true,
+      },
+    });
+  } catch (error) {
+    console.log(error);
+  }
+};
 
   useEffect(() => {
     if (isIntroPhase) return;
