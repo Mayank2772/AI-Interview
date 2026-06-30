@@ -6,7 +6,7 @@ import { motion } from "motion/react";
 import axios from "axios";
 import { ServerUrl } from "../App";
 import { FaMicrophone, FaMicrophoneSlash } from "react-icons/fa";
-import { BsArrowRight } from "react-icons/bs";
+import { BsArrowRight, BsExclamationTriangle, BsShieldCheck } from "react-icons/bs";
 import { useNavigate } from "react-router-dom";
 const Step2Interview = ({ interviewData, onFinish }) => {
   const { interviewId, questions, userName } = interviewData;
@@ -22,6 +22,8 @@ const Step2Interview = ({ interviewData, onFinish }) => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [voiceGender, setVoiceGender] = useState("female");
   const [subtitle, setSubtitle] = useState("");
+  const [tabSwitchCount, setTabSwitchCount] = useState(0);
+  const [focusNotice, setFocusNotice] = useState(null);
   const videoRef = useRef(null);
   const currentQuestion = questions[currentIndex];
   const navigate = useNavigate();
@@ -211,7 +213,7 @@ const Step2Interview = ({ interviewData, onFinish }) => {
     setTimeLeft(0);
     stopMic();
     setIsSubmitting(true);
-    
+
     try {
       const result = await axios.post(
         ServerUrl + "/api/interview/submit-answer",
@@ -253,29 +255,29 @@ const Step2Interview = ({ interviewData, onFinish }) => {
     }, 500);
   };
 
-const finishInterview = async () => {
-  stopMic();
-  setIsMicOn(false);
+  const finishInterview = async () => {
+    stopMic();
+    setIsMicOn(false);
 
-  try {
-    const result = await axios.post(
-      ServerUrl + "/api/interview/finish",
-      { interviewId },
-      { withCredentials: true }
-    );
+    try {
+      const result = await axios.post(
+        ServerUrl + "/api/interview/finish",
+        { interviewId },
+        { withCredentials: true },
+      );
 
-    onFinish(result.data);
+      onFinish(result.data);
 
-    navigate("/thank-you", {
-      replace: true,
-      state: {
-        interviewCompleted: true,
-      },
-    });
-  } catch (error) {
-    console.log(error);
-  }
-};
+      navigate("/thank-you", {
+        replace: true,
+        state: {
+          interviewCompleted: true,
+        },
+      });
+    } catch (error) {
+      console.log(error);
+    }
+  };
 
   useEffect(() => {
     if (isIntroPhase) return;
@@ -296,8 +298,94 @@ const finishInterview = async () => {
     };
   }, []);
 
+  useEffect(() => {
+    const handleViolation = () => {
+      if (document.hidden) {
+        setTabSwitchCount((prev) => {
+          const newCount = prev + 1;
+          if (newCount === 1) {
+            setFocusNotice({
+              type: "warning",
+              title: "Stay on the interview screen",
+              message:
+                "We noticed you moved away from this tab. Please keep the interview open and focused.",
+            });
+          } else if (newCount === 2) {
+            setFocusNotice({
+              type: "danger",
+              title: "Final focus warning",
+              message:
+                "One more tab switch will end this interview session automatically.",
+            });
+          } else if (newCount >= 3) {
+            setFocusNotice({
+              type: "danger",
+              title: "Interview session ended",
+              message:
+                "The interview was submitted because the screen was switched multiple times.",
+            });
+            finishInterview();
+          }
+          return newCount;
+        });
+      }
+    };
+    document.addEventListener("visibilitychange", handleViolation);
+
+    return () => {
+      document.removeEventListener("visibilitychange", handleViolation);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!focusNotice || focusNotice.title === "Interview session ended") return;
+
+    const timer = setTimeout(() => {
+      setFocusNotice(null);
+    }, 4500);
+
+    return () => clearTimeout(timer);
+  }, [focusNotice]);
+
   return (
     <div className="min-h-screen bg-linear-to-br from-emerald-50 via-white to-teal-100 flex items-center justify-center p-4 sm:p-6">
+      {focusNotice && (
+        <motion.div
+          initial={{ opacity: 0, y: -18 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -18 }}
+          className="fixed top-4 left-1/2 z-50 w-[calc(100%-2rem)] max-w-xl -translate-x-1/2 rounded-2xl border border-amber-200 bg-white/95 p-4 shadow-2xl backdrop-blur sm:top-6"
+        >
+          <div className="flex gap-4">
+            <div
+              className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full ${
+                focusNotice.type === "danger"
+                  ? "bg-rose-100 text-rose-600"
+                  : "bg-amber-100 text-amber-600"
+              }`}
+            >
+              {focusNotice.type === "danger" ? (
+                <BsExclamationTriangle size={22} />
+              ) : (
+                <BsShieldCheck size={22} />
+              )}
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+                <h3 className="text-base font-bold text-gray-900">
+                  {focusNotice.title}
+                </h3>
+                <span className="text-xs font-semibold uppercase tracking-wide text-gray-400">
+                  {Math.min(tabSwitchCount, 3)}/3 focus checks
+                </span>
+              </div>
+              <p className="mt-1 text-sm leading-relaxed text-gray-600">
+                {focusNotice.message}
+              </p>
+            </div>
+          </div>
+        </motion.div>
+      )}
       <div className="w-full max-w-350 min-h-[80vh] bg-white rounded-3xl shadow-2xl border border-gray-200 flex flex-col lg:flex-row overflow-hidden">
         {/* video section */}
         <div className="w-full lg:w-[35%] bg-white flex flex-col items-center p-6 space-y-6 border-r border-gray-200">
@@ -382,7 +470,7 @@ const finishInterview = async () => {
           {!feedback ? (
             <div className="flex items-center gap-4 mt-6">
               <motion.button
-                disabled = {isSubmitting||isIntroPhase || isAIPlaying}
+                disabled={isSubmitting || isIntroPhase || isAIPlaying}
                 onClick={toggleMic}
                 whileTap={{ scale: 0.9 }}
                 className="w-12 h-12 sm:w-14 sm:h-14 flex items-center justify-center rounded-full bg-black text-white shadow-lg"
@@ -395,15 +483,14 @@ const finishInterview = async () => {
               </motion.button>
               <motion.button
                 onClick={submitAnswer}
-                disabled={isSubmitting||isIntroPhase || isAIPlaying}
+                disabled={isSubmitting || isIntroPhase || isAIPlaying}
                 whileTap={{ scale: 0.95 }}
                 className="flex-1 cursor-pointer bg-gradient-to-r from-emerald-600 to-teal-500 text-white py-3 sm:py-4 rounded-2xl shadow-lg hover:opacity-90 transition font-semibold disabled:bg-gray-500 disabled:cursor-not-allowed"
               >
                 {isSubmitting ? "Submitting..." : "Submit Answer"}
               </motion.button>
             </div>
-          ) : (
-            currentIndex != questions.length - 1?
+          ) : currentIndex != questions.length - 1 ? (
             <motion.div className="mt-6 bg-emerald-50 border border-emerald-200 p-5 rounded-2xl shadow-sm">
               <p className="text-emerald-700 font-medium mb-4">{feedback}</p>
               <button
@@ -412,14 +499,16 @@ const finishInterview = async () => {
               >
                 Next Question <BsArrowRight size={20} />
               </button>
-            </motion.div>:
-                        <motion.div className="mt-6 bg-emerald-50 border border-emerald-200 p-5 rounded-2xl shadow-sm">
+            </motion.div>
+          ) : (
+            <motion.div className="mt-6 bg-emerald-50 border border-emerald-200 p-5 rounded-2xl shadow-sm">
               <p className="text-emerald-700 font-medium mb-4">{feedback}</p>
               <button
                 onClick={handleNext}
                 className="w-full bg-linear-to-r from-emerald-600 to-teal-500 text-white py-3 rounded-xl shadow-md hover:opacity-90 transition flex items-center justify-center gap-1"
               >
-                Submit All Questions<BsArrowRight size={20} />
+                Submit All Questions
+                <BsArrowRight size={20} />
               </button>
             </motion.div>
           )}

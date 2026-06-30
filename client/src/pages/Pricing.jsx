@@ -35,19 +35,52 @@ const Pricing = () => {
         order_id: result.data.id,
 
         handler: async (response) => {
-          const verifypay = await axios.post(
-            ServerUrl + "/api/payment/verify",
-            {
-              razorpay_order_id: response.razorpay_order_id,
-              razorpay_payment_id: response.razorpay_payment_id,
-              razorpay_signature: response.razorpay_signature,
-            },
-            { withCredentials: true },
-          );
+          try {
+            const verifypay = await axios.post(
+              ServerUrl + "/api/payment/verify",
+              {
+                razorpay_order_id: response.razorpay_order_id,
+                razorpay_payment_id: response.razorpay_payment_id,
+                razorpay_signature: response.razorpay_signature,
+              },
+              { withCredentials: true },
+            );
 
-          dispatch(setUserData(verifypay.data.user));
-          alert("Payment Successful 🥳 Credits Added!");
-          navigate("/");
+            dispatch(setUserData(verifypay.data.user));
+            navigate("/payment-success", {
+              replace: true,
+              state: {
+                planName: plan.name,
+                credits: plan.credits,
+                amount,
+                paymentId: response.razorpay_payment_id,
+              },
+            });
+          } catch (error) {
+            navigate("/payment-failed", {
+              replace: true,
+              state: {
+                planName: plan.name,
+                credits: plan.credits,
+                amount,
+                reason:
+                  error.response?.data?.message ||
+                  "Payment verification failed. No credits were added.",
+              },
+            });
+          }
+        },
+        modal: {
+          ondismiss: () => {
+            navigate("/payment-failed", {
+              state: {
+                planName: plan.name,
+                credits: plan.credits,
+                amount,
+                reason: "Payment was cancelled before completion.",
+              },
+            });
+          },
         },
         theme: {
           color: "#10b981",
@@ -55,10 +88,33 @@ const Pricing = () => {
       };
       //open razorpay
       const rzp = new window.Razorpay(options);
+      rzp.on("payment.failed", (response) => {
+        navigate("/payment-failed", {
+          replace: true,
+          state: {
+            planName: plan.name,
+            credits: plan.credits,
+            amount,
+            reason:
+              response.error?.description ||
+              response.error?.reason ||
+              "Payment could not be completed.",
+          },
+        });
+      });
       rzp.open();
       setLoadingPlan(null);
     } catch (error) {
       setLoadingPlan(null);
+      navigate("/payment-failed", {
+        state: {
+          planName: plan.name,
+          credits: plan.credits,
+          reason:
+            error.response?.data?.message ||
+            "Unable to start payment. Please try again.",
+        },
+      });
     }
   };
   return (

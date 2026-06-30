@@ -14,6 +14,8 @@ import LogoutPage from "./pages/LogoutPage";
 import LoginPage from "./pages/LoginPage";
 import ForgotPassword from "./pages/ForgotPassword";
 import ResetPassword from "./pages/ResetPassword";
+import PaymentSuccess from "./pages/PaymentSuccess";
+import PaymentFailed from "./pages/PaymentFailed";
 import GuestRoute from "./components/GuestRoute";
 import ProtectedRoute from "./components/ProtectedRoute";
 import InterviewCompletedRoute from "./components/InterviewCompletedRoute";
@@ -48,6 +50,8 @@ const App = () => {
       <Route path="/history" element={<ProtectedRoute><InterviewHistory /></ProtectedRoute>} />
       <Route path="/report/:id" element={<ProtectedRoute><InterviewReport /></ProtectedRoute>} />
       <Route path="/logout" element={<ProtectedRoute><LogoutPage /></ProtectedRoute>} />
+      <Route path="/payment-success" element={<ProtectedRoute><PaymentSuccess /></ProtectedRoute>} />
+      <Route path="/payment-failed" element={<ProtectedRoute><PaymentFailed /></ProtectedRoute>} />
       <Route path="/thank-you" element={<InterviewCompletedRoute><ThankYou /></InterviewCompletedRoute>} />
       {/* Guest */}
       <Route path="/login" element={<GuestRoute><LoginPage /></GuestRoute>} />
