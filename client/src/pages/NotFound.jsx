@@ -11,12 +11,19 @@ const NotFound = () => {
     <div className="min-h-screen bg-[#f3f3f3] flex flex-col">
       <main className="flex-1 px-6 py-16 flex items-center justify-center">
         <motion.section
-          initial={{ opacity: 0, y: 28 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.55 }}
+          animate={{
+            y: [0, -10, 0],
+          }}
+          transition={{
+            duration: 2,
+
+            repeat: Infinity,
+
+            ease: "easeInOut",
+          }}
           className="w-full max-w-4xl bg-white border border-gray-200 rounded-3xl shadow-sm px-6 py-12 md:px-12 text-center"
         >
-          <div className="mx-auto mb-8 flex h-20 w-20 items-center justify-center rounded-3xl border-2 border-green-100 bg-green-50 text-green-600 shadow-sm">
+          <div className="mx-auto mb-8 flex h-20 w-20 items-center justify-center rounded-3xl border-2 border-green-400 bg-green-50 text-green-600 shadow-sm">
             <BsRobot size={34} />
           </div>
 

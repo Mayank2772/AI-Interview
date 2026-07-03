@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import { BsRobot } from "react-icons/bs";
 import { IoSparkles } from "react-icons/io5";
 import { motion } from "motion/react";
@@ -14,21 +14,46 @@ import { useNavigate } from "react-router-dom";
 const Auth = ({ isModel = false }) => {
   const dispatch = useDispatch();
   const navigate = useNavigate();
+  const [message, setMessage] = useState("");
+  const [loading, setLoading] = useState(false);
   const handleGoogleAuth = async () => {
+    setMessage("");
+    setLoading(true);
+
     try {
       const response = await signInWithPopup(auth, provider);
-      let User = response.user;
-      let name = User.displayName;
-      let email = User.email;
+
+      const User = response.user;
+      const name = User.displayName;
+      const email = User.email;
+
       const result = await axios.post(
         ServerUrl + "/api/auth/google",
         { name, email },
         { withCredentials: true },
       );
+
       dispatch(setUserData(result.data));
+      navigate("/");
     } catch (error) {
-      console.log(error);
+      const errorMessage =
+        error.response?.data?.message || "Google authentication failed";
+
+      setMessage(errorMessage);
       dispatch(setUserData(null));
+
+      if (errorMessage === "User already exists") {
+        setTimeout(() => {
+          navigate("/login", {
+            state: {
+              message:
+                "Account already exists. Please login with email and password.",
+            },
+          });
+        }, 1200);
+      }
+    } finally {
+      setLoading(false);
     }
   };
   return (
@@ -64,16 +89,21 @@ const Auth = ({ isModel = false }) => {
           Sign in to start AI-powered mock interviews, track your progress and
           unlock detailed performance insights.
         </p>
-
+        {message && (
+          <p className="bg-green-50 text-green-700 border border-green-100 rounded-2xl px-4 py-3 text-sm mb-5 text-center">
+            {message}
+          </p>
+        )}
         <motion.button
           onClick={handleGoogleAuth}
+          disabled={loading}
           whileHover={{ opacity: 0.9, scale: 1.03 }}
           whileTap={{ opacity: 1, scale: 0.98 }}
           transition={{ duration: 0.2 }}
-          className="w-full flex items-center justify-center cursor-pointer gap-3 py-3 bg-black text-white rounded-full shadow-md"
+          className="w-full flex items-center justify-center cursor-pointer gap-3 py-3 bg-black text-white rounded-full shadow-md disabled:opacity-60"
         >
           <FcGoogle size={20} />
-          Continue with Google
+          {loading ? "Checking..." : "Continue with Google"}
         </motion.button>
       </motion.div>
     </div>

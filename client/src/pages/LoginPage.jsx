@@ -17,8 +17,9 @@ const LoginPage = () => {
     email: "",
     password: "",
   });
-  const [message, setMessage] = useState("");
-  const [loading, setLoading] = useState(false);
+  const [message, setMessage] = useState(location.state?.message || "");
+  const [submitLoading, setSubmitLoading] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
   const dispatch = useDispatch();
   const navigate = useNavigate();
 
@@ -34,7 +35,7 @@ const LoginPage = () => {
 
   const handleSubmit = async (event) => {
     event.preventDefault();
-    setLoading(true);
+    setSubmitLoading(true);
     try {
       if (isSignup) {
         const response = await axios.post(
@@ -46,14 +47,14 @@ const LoginPage = () => {
           },
           { withCredentials: true },
         );
-        dispatch(setUserData(response.data));
-        setFormData({
-          username: "",
-          email: "",
-          password: "",
+
+        setSubmitLoading(false);
+        sessionStorage.setItem("signupEmail", formData.email);
+        navigate("/verify-otp", {
+          state: {
+            email: formData.email,
+          },
         });
-        setLoading(false);
-        navigate("/");
       } else {
         const response = await axios.post(
           ServerUrl + "/api/auth/login",
@@ -69,14 +70,14 @@ const LoginPage = () => {
           email: "",
           password: "",
         });
-        setLoading(false);
+        setSubmitLoading(false);
         navigate("/");
       }
     } catch (error) {
       setMessage(error.response?.data?.message || "Something went wrong");
       dispatch(setUserData(null));
     } finally {
-      setLoading(false);
+      setSubmitLoading(false);
     }
   };
 
@@ -261,13 +262,13 @@ const LoginPage = () => {
 
             <motion.button
               onClick={handleGoogleAuth}
-              disabled={loading}
+              disabled={googleLoading}
               whileHover={{ opacity: 0.9, scale: 1.02 }}
               whileTap={{ opacity: 1, scale: 0.98 }}
               className="w-full flex items-center justify-center cursor-pointer gap-3 py-4 bg-white border border-gray-300 text-gray-800 rounded-full shadow-sm hover:bg-gray-50 transition disabled:opacity-60"
             >
               <FcGoogle size={22} />
-              {loading ? "Connecting..." : "Continue with Google"}
+              {googleLoading ? "Connecting..." : "Continue with Google"}
             </motion.button>
           </div>
         </div>

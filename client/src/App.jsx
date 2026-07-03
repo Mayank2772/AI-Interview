@@ -18,6 +18,7 @@ import PaymentSuccess from "./pages/PaymentSuccess";
 import PaymentFailed from "./pages/PaymentFailed";
 import GuestRoute from "./components/GuestRoute";
 import ProtectedRoute from "./components/ProtectedRoute";
+import VerifyOtp from "./pages/VerifyOtp";
 import InterviewCompletedRoute from "./components/InterviewCompletedRoute";
 export const ServerUrl = "http://localhost:8000";
 import NotFound from "./pages/NotFound";
@@ -58,6 +59,9 @@ const App = () => {
       <Route path="/signup" element={<GuestRoute><LoginPage /></GuestRoute>} />
       <Route path="/forgot-password" element={<GuestRoute><ForgotPassword /></GuestRoute>} />
       <Route path="/reset-password/:token" element={<GuestRoute><ResetPassword /></GuestRoute>} />
+      <Route path="/verify-otp" element={<GuestRoute><VerifyOtp /></GuestRoute>
+  }
+/>
       <Route path="*" element={<NotFound />} />
     </Routes>
   );
