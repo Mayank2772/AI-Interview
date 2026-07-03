@@ -2,17 +2,23 @@ import genToken from "../config/token.js";
 import User from "../models/usermodel.js";
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
+import SignupOtp from "../models/signupOtpModel.js";
 import transporter from "../config/mail.js";
 export const googleAuth = async (req, res) => {
   try {
     const { name, email } = req.body;
     let user = await User.findOne({ email });
-    if (!user) {
-      user = await User.create({
-        name: name,
-        email: email,
+    if (user) {
+      return res.status(400).json({
+        success: false,
+        message: "User already exists",
       });
     }
+    user = await User.create({
+      name: name,
+      email: email,
+      isVerified: true,
+    });
     let token = await genToken(user._id);
     res.cookie("token", token, {
       httpOnly: true,
@@ -28,26 +34,230 @@ export const googleAuth = async (req, res) => {
 export const signup = async (req, res) => {
   try {
     const { name, email, password } = req.body;
-    const user = await User.findOne({ email });
-    if (user) {
-      return res.status(400).json({ message: "User already exists" });
+
+    if (!name || !email || !password) {
+      return res.status(400).json({
+        success: false,
+        message: "All fields are required",
+      });
     }
+
+    const existingUser = await User.findOne({ email });
+
+    if (existingUser) {
+      return res.status(400).json({
+        success: false,
+        message: "User already exists",
+      });
+    }
+
     const hashedpassword = await bcrypt.hash(password, 10);
-    const newUser = await User.create({
-      name: name,
-      email: email,
-      password: hashedpassword,
+    const otp = Math.floor(100000 + Math.random() * 900000).toString();
+
+    await SignupOtp.findOneAndUpdate(
+      { email },
+      {
+        name,
+        email,
+        password: hashedpassword,
+        otp,
+        otpExpiry: new Date(Date.now() + 10 * 60 * 1000),
+      },
+      {
+        upsert: true,
+        new: true,
+      },
+    );
+
+    await transporter.sendMail({
+      from: process.env.EMAIL,
+      to: email,
+      subject: "Your Interview.AI verification code",
+      html: `
+        <div style="font-family: Arial, sans-serif; background:#f4f4f5; padding:32px;">
+          <div style="max-width:560px; margin:0 auto; background:#ffffff; border-radius:16px; padding:32px; border:1px solid #e5e7eb;">
+            <h2 style="margin:0 0 12px; color:#111827; font-size:24px;">
+              Verify your Interview.AI account
+            </h2>
+            <p style="margin:0 0 16px; color:#4b5563; font-size:15px; line-height:1.6;">
+              Thanks for signing up for Interview.AI.
+            </p>
+            <p style="margin:0 0 24px; color:#4b5563; font-size:15px; line-height:1.6;">
+              Use the verification code below to complete your signup.
+            </p>
+            <div style="display:inline-block; padding:14px 22px; background:#f9fafb; color:#111827; border:1px solid #e5e7eb; border-radius:10px; font-weight:700; font-size:28px; letter-spacing:6px;">
+              ${otp}
+            </div>
+            <p style="margin:24px 0 0; color:#6b7280; font-size:14px; line-height:1.6;">
+              This code will expire in <strong>10 minutes</strong>.
+            </p>
+          </div>
+        </div>
+      `,
     });
-    const token = await genToken(newUser._id);
+
+    return res.status(200).json({
+      success: true,
+      message: "OTP sent to email.",
+      email,
+    });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: `Signup Error ${error.message}`,
+    });
+  }
+};
+export const resendSignupOtp = async (req, res) => {
+  try {
+    const { email } = req.body;
+
+    if (!email) {
+      return res.status(400).json({
+        success: false,
+        message: "Email is required",
+      });
+    }
+
+    const pendingSignup = await SignupOtp.findOne({ email });
+
+    if (!pendingSignup) {
+      return res.status(400).json({
+        success: false,
+        message: "Signup session expired. Please signup again.",
+      });
+    }
+
+    const twoMinutes = 2 * 60 * 1000;
+    const lastSentAt = pendingSignup.updatedAt?.getTime() || 0;
+    const timePassed = Date.now() - lastSentAt;
+
+    if (timePassed < twoMinutes) {
+      return res.status(429).json({
+        success: false,
+        message: "Please wait before requesting another OTP.",
+        secondsLeft: Math.ceil((twoMinutes - timePassed) / 1000),
+      });
+    }
+
+    const otp = Math.floor(100000 + Math.random() * 900000).toString();
+
+    pendingSignup.otp = otp;
+    pendingSignup.otpExpiry = new Date(Date.now() + 10 * 60 * 1000);
+
+    await pendingSignup.save();
+
+    await transporter.sendMail({
+      from: process.env.EMAIL,
+      to: pendingSignup.email,
+      subject: "Your Interview.AI verification code",
+      html: `
+        <div style="font-family: Arial, sans-serif; background:#f4f4f5; padding:32px;">
+          <div style="max-width:560px; margin:0 auto; background:#ffffff; border-radius:16px; padding:32px; border:1px solid #e5e7eb;">
+            <h2 style="margin:0 0 12px; color:#111827; font-size:24px;">
+              Verify your Interview.AI account
+            </h2>
+            <p style="margin:0 0 24px; color:#4b5563; font-size:15px; line-height:1.6;">
+              Use the new verification code below to complete your signup.
+            </p>
+            <div style="display:inline-block; padding:14px 22px; background:#f9fafb; color:#111827; border:1px solid #e5e7eb; border-radius:10px; font-weight:700; font-size:28px; letter-spacing:6px;">
+              ${otp}
+            </div>
+            <p style="margin:24px 0 0; color:#6b7280; font-size:14px; line-height:1.6;">
+              This code will expire in <strong>10 minutes</strong>.
+            </p>
+          </div>
+        </div>
+      `,
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: "New OTP sent successfully.",
+      resendAfter: 120,
+    });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: "Failed to resend OTP",
+    });
+  }
+};
+export const verifyOtp = async (req, res) => {
+  try {
+    const { email, otp } = req.body;
+
+    if (!email || !otp) {
+      return res.status(400).json({
+        success: false,
+        message: "Email and OTP are required",
+      });
+    }
+
+    const pendingSignup = await SignupOtp.findOne({ email });
+
+    if (!pendingSignup) {
+      return res.status(400).json({
+        success: false,
+        message: "OTP expired or signup not found. Please signup again.",
+      });
+    }
+
+    if (pendingSignup.otp !== otp) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid OTP",
+      });
+    }
+
+    if (pendingSignup.otpExpiry < Date.now()) {
+      await SignupOtp.deleteOne({ email });
+
+      return res.status(400).json({
+        success: false,
+        message: "OTP has expired. Please signup again.",
+      });
+    }
+
+    const existingUser = await User.findOne({ email });
+
+    if (existingUser) {
+      await SignupOtp.deleteOne({ email });
+
+      return res.status(400).json({
+        success: false,
+        message: "User already exists",
+      });
+    }
+
+    const user = await User.create({
+      name: pendingSignup.name,
+      email: pendingSignup.email,
+      password: pendingSignup.password,
+      isVerified: true,
+    });
+
+    await SignupOtp.deleteOne({ email });
+
+    const token = await genToken(user._id);
+
     res.cookie("token", token, {
       httpOnly: true,
       secure: false,
       sameSite: "strict",
       maxAge: 7 * 24 * 60 * 60 * 1000,
     });
-    return res.status(201).json(newUser);
+
+    return res.status(201).json({
+      success: true,
+      message: "Signup successful",
+      user,
+    });
   } catch (error) {
-    return res.status(500).json({ message: `Signup Error ${error.message}` });
+    return res.status(500).json({
+      success: false,
+      message: "Error occurred",
+    });
   }
 };
 export const login = async (req, res) => {
@@ -56,6 +266,12 @@ export const login = async (req, res) => {
     const user = await User.findOne({ email });
     if (!user) {
       return res.status(400).json({ message: "User Not Found" });
+    }
+    if (user.isVerified === false) {
+      return res.status(400).json({
+        success: false,
+        message: "Please verify your email before logging in",
+      });
     }
     const isMatch = await bcrypt.compare(password, user.password);
     if (!isMatch) {
@@ -223,5 +439,3 @@ export const resetPassword = async (req, res) => {
     });
   }
 };
-
-
