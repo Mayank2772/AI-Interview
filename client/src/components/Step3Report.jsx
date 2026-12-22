@@ -1,4 +1,3 @@
-import React from "react";
 import { FaArrowLeft } from "react-icons/fa";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
@@ -35,7 +34,22 @@ const Step3Report = ({ report }) => {
     name: `Q${index + 1}`,
     score: score.score || 0,
   }));
-  const skills = [
+  const isDSA = questionWiseScore.some((q) => q.answerType);
+  const average = (field) => {
+    const assessed = questionWiseScore.filter((q) => Number.isFinite(q[field]));
+    if (!assessed.length) return null;
+    return Number((assessed.reduce((sum, q) => sum + q[field], 0) / assessed.length).toFixed(1));
+  };
+  const assessment = (q) => {
+    if (!q.answerType) return "";
+    const concept = q.conceptScore == null ? "Not assessed" : q.conceptScore + "/10";
+    const implementation = q.implementationScore == null ? "Not assessed" : q.implementationScore + "/10";
+    return q.answerType + " · Concept: " + concept + " · Implementation: " + implementation;
+  };
+  const skills = isDSA ? [
+    { label: "Conceptual understanding", value: average("conceptScore") },
+    { label: "Implementation", value: average("implementationScore") },
+  ] : [
     { label: "Confidence", value: confidence },
     { label: "Communication", value: communication },
     { label: "Correctness", value: correctness },
@@ -55,9 +69,12 @@ const Step3Report = ({ report }) => {
           totalQuestions
         ).toFixed(1)
       : 0;
-  let performanceText = "";
-  let shortTagline = "";
-  if (finalScore >= 8) {
+  let performanceText;
+  let shortTagline;
+  if (isDSA) {
+    performanceText = "DSA performance";
+    shortTagline = "Explanation-only scores reflect understanding, not implementation. Code was reviewed by AI, not executed.";
+  } else if (finalScore >= 8) {
     performanceText = "Ready for job opportunities.";
     shortTagline = "Excellent clarity and structured responses.";
   } else if (finalScore >= 5) {
@@ -111,12 +128,14 @@ const downloadPDF = () => {
   };
 
   const scoreMessage = () => {
+    if (isDSA) return "AI review only. Code was not executed.";
     if (finalScore >= 8) return "Excellent clarity and structured responses.";
     if (finalScore >= 5) return "Good foundation. Improve structure and confidence.";
     return "Focus on clarity, confidence, and stronger examples.";
   };
 
   const advice = () => {
+    if (isDSA) return "Concept scores reflect the approach shown in code or explanation. Implementation scores include only submitted code. Practice tracing edge cases and comparing time and space costs.";
     if (finalScore >= 8) {
       return "Strong performance. Keep your answers structured and continue adding measurable examples from real projects to make your responses more memorable.";
     }
@@ -275,12 +294,8 @@ const downloadPDF = () => {
 
   // Score summary
   const metricGap = 5;
-  const metricW = (contentW - metricGap * 2) / 3;
-  const metrics = [
-    { label: "Confidence", value: confidence },
-    { label: "Communication", value: communication },
-    { label: "Correctness", value: correctness },
-  ];
+  const metricW = (contentW - metricGap * (skills.length - 1)) / skills.length;
+  const metrics = skills;
 
   metrics.forEach((item, index) => {
     const x = margin + index * (metricW + metricGap);
@@ -293,6 +308,10 @@ const downloadPDF = () => {
     rgb("setTextColor", c.muted);
     doc.text(item.label, x + 6, y + 9);
 
+    if (item.value == null) {
+      doc.text("Not assessed", x + 6, y + 21);
+      return;
+    }
     doc.setFontSize(18);
     rgb("setTextColor", scoreColor(item.value));
     doc.text(`${scoreValue(item.value)}/10`, x + 6, y + 21);
@@ -348,7 +367,7 @@ const downloadPDF = () => {
     doc.setFont("helvetica", "normal");
     doc.setFontSize(9.2);
     const feedbackLines = doc.splitTextToSize(
-      cleanText(q.feedback, "No feedback available for this question"),
+      [assessment(q), cleanText(q.feedback, "No feedback available for this question")].filter(Boolean).join("\n"),
       contentW - 18
     );
     const lineH = 4.8;
@@ -547,15 +566,15 @@ const downloadPDF = () => {
                   <div className="flex justify-between mb-2 text-sm sm:text-base">
                     <span>{s.label}</span>
                     <span className="font-semibold text-green-600">
-                      {s.value}
+                      {s.value ?? "Not assessed"}
                     </span>
                   </div>
-                  <div className="bg-gray-200 h-2 sm:h-3 rounded-full">
+                  {s.value != null && <div className="bg-gray-200 h-2 sm:h-3 rounded-full">
                     <div
                       className="bg-green-500 h-full rounded-full"
                       style={{ width: `${s.value * 10}%` }}
                     ></div>
-                  </div>
+                  </div>}
                 </div>
               ))}
             </div>
@@ -647,17 +666,28 @@ const downloadPDF = () => {
                       {q.score ?? 0}/10
                     </div>
                   </div>
+                  {q.answerType && <p className="mb-3 text-sm font-medium text-emerald-800">{assessment(q)}</p>}
                   <div className="bg-blue-50 border border-blue-200 p-4 rounded-lg mb-3">
                     <p className="text-xs text-blue-600 font-semibold mb-1">
                       Your Answer
                     </p>
 
-                    <p className="text-sm text-gray-700 leading-relaxed">
+                    <p className="text-sm text-gray-700 leading-relaxed whitespace-pre-wrap break-words">
                       {q.answer && q.answer.trim() !== ""
                         ? q.answer
                         : "No answer submitted by the user"}
                     </p>
                   </div>
+                  {q.idealAnswer && (
+                    <div className="bg-purple-50 border border-purple-200 p-4 rounded-lg mb-3">
+                      <p className="text-xs text-purple-700 font-semibold mb-1">
+                        Ideal Answer (AI Example)
+                      </p>
+                      <p className="text-sm text-gray-700 leading-relaxed whitespace-pre-wrap break-words">
+                        {q.idealAnswer}
+                      </p>
+                    </div>
+                  )}
                   <div className="bg-green-50 border border-green-200 p-4 rounded-lg">
                     <p className="text-xs text-green-600 font-semibold mb-1">
                       AI Feedback

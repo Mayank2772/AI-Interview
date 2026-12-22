@@ -4,6 +4,10 @@ const questionsSchema = new mongoose.Schema({
     difficulty:String,
     timeLimit:Number,
     answer:String,
+    answerType:String,
+    conceptScore:Number,
+    implementationScore:Number,
+    idealAnswer:String,
     feedback:String,
     score:{type:Number,default:0},
     confidence:{type:Number,default:0},
@@ -26,7 +30,7 @@ const interviewSchema = new mongoose.Schema({
     },
     mode:{
         type:String,
-        enum:["HR","Technical"],
+        enum:["HR","Technical","DSA"],
         required:true
     },
     resumeText:{

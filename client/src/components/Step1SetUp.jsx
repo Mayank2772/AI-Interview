@@ -1,280 +1,261 @@
-import React, { useState } from "react";
-import { motion } from "motion/react";
+import { useEffect, useRef, useState } from "react";
 import {
-  FaUserTie,
-  FaMicrophoneAlt,
-  FaChartLine,
-  FaBriefcase,
-  FaFileUpload,
-  FaTimes,
-  FaArrowLeft,
-} from "react-icons/fa";
+  FiArrowLeft, FiArrowRight, FiBriefcase, FiCheckCircle, FiChevronDown,
+  FiClock, FiEdit3, FiFileText, FiMic, FiTrendingUp, FiUploadCloud,
+  FiUser, FiX, FiActivity,
+} from "react-icons/fi";
 import axios from "axios";
-import { ServerUrl } from "../App";
+import { ServerUrl } from "../utils/serverUrl";
 import { useDispatch, useSelector } from "react-redux";
 import { setUserData } from "../redux/userSlice";
 import { useNavigate } from "react-router-dom";
+
+const initialFields = { role: "", experience: "", mode: "Technical" };
+const fieldStyle = "mt-1.5 h-11 w-full rounded-xl border border-gray-200 bg-white pl-10 pr-4 text-base sm:text-sm font-normal text-gray-900 shadow-xs outline-none focus:border-emerald-600 focus:ring-3 focus:ring-emerald-50";
+const iconStyle = "absolute left-3.5 bottom-3.5 text-gray-400 pointer-events-none";
+
 const Step1SetUp = ({ onStart }) => {
   const { userData } = useSelector((state) => state.user);
   const dispatch = useDispatch();
-  const [role, setRole] = useState("");
-  const [experience, setExperience] = useState("");
-  const [mode, setMode] = useState("Technical");
-  const [loading, setLoading] = useState(false);
-  const [resumeFile, setResumeFile] = useState(null);
-  const [projects, setProjects] = useState([]);
-  const [skills, setSkills] = useState([]);
-  const [resumeText, setResumeText] = useState("");
-  const [analysisDone, setAnalysisDone] = useState(false);
-  const [analyzing, setAnalyzing] = useState(false);
   const navigate = useNavigate();
-  const handleUploadResume = async () => {
-    if (!resumeFile || analyzing) return;
-    setAnalyzing(true);
-    const formData = new FormData();
-    formData.append("resume", resumeFile);
-    try {
-      const result = await axios.post(
-        ServerUrl + "/api/interview/resume",
-        formData,
-        { withCredentials: true },
-      );
-      console.log(result.data);
-      setRole(result.data.role || "");
-      setExperience(result.data.experience || "");
-      setProjects(result.data.projects || []);
-      setSkills(result.data.skills || []);
-      setResumeText(result.data.resumeText || "");
-      setAnalysisDone(true);
-      setAnalyzing(false);
-    } catch (error) {
-      console.log(error);
-      setAnalyzing(false);
-    }
-  };
-  const handleRemoveResume = (e) => {
-    e.stopPropagation();
-    setResumeFile(null);
-    const input = document.getElementById("resumeUpload");
-    if (input) input.value = "";
+  const dialog = useRef(null);
+  const fileInput = useRef(null);
+  const [resumeBased, setResumeBased] = useState(false);
+  const [manual, setManual] = useState(initialFields);
+  const [resume, setResume] = useState(initialFields);
+  const [file, setFile] = useState(null);
+  const [analysis, setAnalysis] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [cooldowns, setCooldowns] = useState({ resume: 0, interview: 0 });
+  const [now, setNow] = useState(Date.now);
+
+  const fields = resumeBased ? resume : manual;
+  const analyzing = resumeBased && !analysis;
+  const action = analyzing ? "resume" : "interview";
+  const secondsLeft = Math.max(0, Math.ceil((cooldowns[action] - now) / 1000));
+  const waiting = Math.max(cooldowns.resume, cooldowns.interview) > now;
+
+  useEffect(() => {
+    if (!waiting) return;
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [waiting]);
+
+  const updateField = (event) => {
+    const setFields = resumeBased ? setResume : setManual;
+    setFields({ ...fields, [event.target.name]: event.target.value });
+    setError("");
   };
 
-  const handleStart = async () => {
-    setLoading(true);
+  const selectFile = (event) => {
+    const selected = event.target.files[0];
+    if (!selected) return;
+    event.target.value = "";
+    setFile(null);
+    setAnalysis(null);
+    setResume({ ...initialFields, mode: resume.mode });
+    if (!/\.pdf$/i.test(selected.name) || !selected.size || selected.size > 5 * 1024 * 1024) {
+      setError("Choose a non-empty PDF up to 5 MB.");
+      return;
+    }
+    setError("");
+    setFile(selected);
+  };
+
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+    if (busy || secondsLeft || (analyzing && !file)) return;
+    const role = fields.role.trim();
+    const experience = fields.experience.trim();
+    if (!analyzing && (!role || !experience)) {
+      setError("Enter your job role and professional experience.");
+      return;
+    }
+    setBusy(true);
+    setError("");
     try {
-      const result = await axios.post(
-        ServerUrl + "/api/interview/generate-questions",
-        { role, experience, mode, resumeText, projects, skills },
-        { withCredentials: true },
-      );
-      console.log(result.data);
-      if (userData) {
-        dispatch(
-          setUserData({ ...userData, credits: result.data.creditsLeft }),
-        );
+      if (analyzing) {
+        const formData = new FormData();
+        formData.append("resume", file);
+        const { data } = await axios.post(ServerUrl + "/api/interview/resume", formData, {
+          withCredentials: true,
+        });
+        if (!data.resumeText?.trim()) {
+          setError("No text found. Choose a PDF with selectable text.");
+          return;
+        }
+        setResume({
+          mode: resume.mode,
+          role: String(data.role ?? "").trim(),
+          experience: String(data.experience ?? "").trim() || "Fresher",
+        });
+        setAnalysis({
+          resumeText: data.resumeText,
+          projects: Array.isArray(data.projects) ? data.projects : [],
+          skills: Array.isArray(data.skills) ? data.skills : [],
+        });
+        return;
       }
-      setLoading(false);
-      onStart(result.data);
-    } catch (error) {
-      console.log(error);
-      setLoading(false);
+
+      const { data } = await axios.post(
+        ServerUrl + "/api/interview/generate-questions",
+        { role, experience, mode: fields.mode, ...(resumeBased ? analysis : {}) },
+        { withCredentials: true },
+      );
+      if (!data.interviewId || !data.questions?.length) {
+        setError("No questions received. Please try again.");
+        return;
+      }
+      dispatch(setUserData({ ...userData, credits: data.creditsLeft }));
+      onStart(data);
+    } catch (err) {
+      const data = err.response?.data;
+      if (err.response?.status === 429) {
+        const seconds = Math.max(1, Number(data?.retryAfterSeconds) || 1);
+        const start = Date.now();
+        setNow(start);
+        setCooldowns({ ...cooldowns, [action]: start + seconds * 1000 });
+      } else if (typeof data?.message === "string") {
+        setError(data.message);
+      } else {
+        setError(analyzing ? "Could not analyze this PDF. Try another file or use Manual Setup." : "Could not start the interview. Please try again.");
+      }
+    } finally {
+      setBusy(false);
     }
   };
+
   return (
-    <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      transition={{ duration: 0.6 }}
-      className="min-h-screen flex gap-12 items-center justify-center bg-gradient-to-br from-gray-100 to-gray-200 px-4"
-    >
-      <button
-        onClick={() => navigate("/")}
-        className="mt-2.5 md:p-3 rounded-full bg-gray-200 shadow hover:shadow-md transition"
-      >
-        <FaArrowLeft className="text-gray-600 cursor-pointer" size={25} />
-      </button>
-      <div className="w-full max-w-6xl bg-white shadow-2xl rounded-3xl grid md:grid-cols-2 overflow-hidden">
-        <motion.div
-          initial={{ x: -80, opacity: 0 }}
-          animate={{ x: 0, opacity: 1 }}
-          transition={{ duration: 0.7 }}
-          className="relative bg-gradient-to-br from-green-50 to-green-100 p-12 flex flex-col justify-center"
-        >
-          <h2 className="text-4xl font-bold text-gray-800 mb-6">
-            Start Your AI Interview
-          </h2>
-          <p className="text-gray-600 mb-10">
-            Practice real interview scenarios powered by AI. Improve
-            communication, technical skills and confidence.
-          </p>
-          <div className="space-y-5">
-            {[
-              {
-                icon: <FaUserTie className="text-green-600 text-xl" />,
-                text: "Choose Role & Experience",
-              },
-              {
-                icon: <FaMicrophoneAlt className="text-green-600 text-xl" />,
-                text: "Smart Voice Interview",
-              },
-              {
-                icon: <FaChartLine className="text-green-600 text-xl" />,
-                text: "Performance Analytics",
-              },
-            ].map((item, index) => (
-              <motion.div
-                initial={{ y: 30, opacity: 0 }}
-                animate={{ y: 0, opacity: 1 }}
-                transition={{ delay: 0.3 + index * 0.15 }}
-                whileHover={{ scale: 1.03 }}
-                key={index}
-                className="flex items-center space-x-4 bg-white p-4 rounded-xl shadow-sm cursor-pointer"
-              >
-                {item.icon}
-                <span className="text-gray-700 font-medium">{item.text}</span>
-              </motion.div>
-            ))}
-          </div>
-        </motion.div>
-
-        <motion.div
-          initial={{ x: 80, opacity: 0 }}
-          animate={{ x: 0, opacity: 1 }}
-          transition={{ duration: 0.7 }}
-          className="p-12 bg-white"
-        >
-          <h2 className="text-3xl font-bold text-gray-800 mb-8">
-            Interview Setup
-          </h2>
-          <div className="space-y-6">
-            <div className="relative">
-              <FaUserTie className="absolute top-4 left-4 text-gray-400" />
-              <input
-                type="text"
-                placeholder="Enter Role"
-                className="w-full pl-12 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-green-500 outline-none transition"
-                onChange={(e) => setRole(e.target.value)}
-                value={role}
-              />
+    <main className="min-h-dvh flex flex-col bg-gray-50 px-3 py-2 sm:p-6 text-gray-900">
+      <div className="w-full max-w-xl lg:max-w-5xl mx-auto my-auto">
+        <button type="button" onClick={() => navigate("/")} disabled={busy}
+          className="mb-2 sm:mb-4 inline-flex items-center gap-2 text-sm font-medium text-gray-600 hover:text-emerald-700 cursor-pointer">
+          <FiArrowLeft /> Back to home
+        </button>
+        <div className="grid lg:grid-cols-[44%_56%] rounded-3xl border border-gray-200 bg-white shadow-xl shadow-gray-200/50 max-lg:max-w-xl max-lg:mx-auto">
+          <aside className="hidden lg:flex flex-col justify-center rounded-l-3xl bg-gradient-to-br from-emerald-50 to-green-100 px-11 py-9">
+            <div className="flex items-center gap-2 text-xl font-bold tracking-tight">
+              <FiActivity className="rounded-xl bg-emerald-700 p-2 text-white" size={38} />
+              Interview.AI
             </div>
+            <h2 className="mt-9 text-4xl font-bold leading-tight tracking-tight">
+              Start your <span className="block text-emerald-700">AI interview</span>
+            </h2>
+            <p className="mt-3 leading-relaxed text-gray-600">
+              Practice real interview questions and build confidence with personalized feedback.
+            </p>
+            <ul className="mt-8 space-y-4">
+              {[[<FiUser />, "Role-based questions"], [<FiMic />, "Smart voice interview"], [<FiTrendingUp />, "Performance analytics"]].map(([icon, label]) => (
+                <li key={label} className="flex items-center gap-3 font-medium text-gray-800">
+                  <span className="rounded-xl bg-white p-3 text-emerald-700 shadow-sm">{icon}</span>
+                  {label}
+                </li>
+              ))}
+            </ul>
+          </aside>
 
-            <div className="relative">
-              <FaBriefcase className="absolute top-4 left-4 text-gray-400" />
-              <input
-                type="text"
-                placeholder="Experience"
-                className="w-full pl-12 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-green-500 outline-none transition"
-                onChange={(e) => setExperience(e.target.value)}
-                value={experience}
-              />
-            </div>
+          <form onSubmit={handleSubmit} className="min-w-0 p-4 sm:px-10 sm:py-6 lg:px-12">
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">Interview Setup</h1>
+            <fieldset disabled={busy} className="mt-3 sm:mt-5 min-w-0 space-y-2 sm:space-y-4 text-sm font-medium">
+              <div role="group" aria-label="Setup mode" className="grid grid-cols-2 rounded-xl bg-gray-100 p-1">
+                {["Manual Setup", "Resume Based"].map((label, index) => (
+                  <button key={label} type="button" aria-pressed={resumeBased === (index === 1)}
+                    onClick={() => { setResumeBased(index === 1); setError(""); }}
+                    className={`flex items-center justify-center gap-2 rounded-lg py-2.5 text-xs sm:text-sm font-semibold cursor-pointer ${resumeBased === (index === 1) ? "bg-white text-emerald-700 shadow-sm" : "text-gray-600 hover:text-gray-900"}`}>
+                    {index === 0 ? <FiEdit3 /> : <FiFileText />} {label}
+                  </button>
+                ))}
+              </div>
 
-            <select
-              value={mode}
-              onChange={(e) => setMode(e.target.value)}
-              className="w-full py-3 px-4 border border-gray-200 rounded-xl focus:ring-2 focus:ring-green-500 outline-none transition"
-            >
-              <option value="Technical">Technical Interview</option>
-              <option value="HR">HR Interview</option>
-            </select>
-
-            {!analysisDone && (
-              <motion.div
-                whileHover={{ scale: 1.02 }}
-                onClick={() => document.getElementById("resumeUpload").click()}
-                className="border-2 border-dashed border-gray-300 rounded-xl p-8 text-center cursor-pointer hover:border-green-500 hover:bg-green-50 transition"
-              >
-                <FaFileUpload className="text-4xl mx-auto text-green-600 mb-3" />
-                <input
-                  type="file"
-                  accept="application/pdf"
-                  id="resumeUpload"
-                  className="hidden"
-                  onChange={(e) => setResumeFile(e.target.files[0])}
-                />
-
-                {resumeFile ? (
-                  <>
-                    <div className="flex items-center justify-center gap-2">
-                      <p className="text-gray-700 font-medium truncate max-w-[200px]">
-                        {resumeFile.name}
+              {resumeBased && (
+                <>
+                  <input ref={fileInput} type="file" accept=".pdf,application/pdf" className="hidden" onChange={selectFile} />
+                  {analyzing ? (
+                    <button type="button" onClick={() => fileInput.current.click()}
+                      className="flex flex-col items-center gap-2 w-full rounded-xl border-2 border-dashed border-emerald-200 bg-emerald-50/50 px-4 py-7 hover:border-emerald-500 cursor-pointer">
+                      <FiUploadCloud size={28} className="text-emerald-700" />
+                      <span className="max-w-full truncate font-semibold">{file ? file.name : "Upload your resume"}</span>
+                      <span className="text-xs text-gray-600">{file ? "Click to change resume" : "Choose a PDF up to 5 MB"}</span>
+                    </button>
+                  ) : (
+                    <div className="rounded-xl bg-emerald-50 p-3 space-y-2 text-xs sm:text-sm">
+                      <p role="status" className="flex items-center gap-2 text-emerald-800 font-semibold">
+                        <FiCheckCircle className="shrink-0" /> Resume analyzed successfully
                       </p>
-                      <button
-                        onClick={handleRemoveResume}
-                        className="flex items-center justify-center w-5 h-5 rounded-full bg-gray-200 hover:bg-red-100 hover:text-red-500 text-gray-500 transition flex-shrink-0"
-                        title="Remove resume"
-                      >
-                        <FaTimes className="text-xs" />
-                      </button>
+                      <div className="flex items-center gap-3">
+                        <span className="truncate text-gray-600" title={file.name}>{file.name}</span>
+                        <button type="button" onClick={() => fileInput.current.click()} className="ml-auto text-emerald-800 underline cursor-pointer">Change</button>
+                      </div>
+                      <div className="flex flex-wrap justify-between gap-1 max-[360px]:text-[11px] border-t border-emerald-200 pt-2 text-xs">
+                        <span>{analysis.projects.length} projects · {analysis.skills.length} skills</span>
+                        <button type="button" onClick={() => dialog.current.showModal()} className="font-semibold text-emerald-800 hover:underline cursor-pointer">View Resume Analysis</button>
+                      </div>
                     </div>
+                  )}
+                </>
+              )}
 
-                    <motion.button
-                      whileHover={{ scale: 1.02 }}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleUploadResume();
-                      }}
-                      className="mt-4 bg-gray-900 text-white cursor-pointer px-5 py-2 rounded-lg hover:bg-gray-800 transition"
-                    >
-                      {analyzing ? "Analyzing..." : "Analyze Resume"}
-                    </motion.button>
-                  </>
-                ) : (
-                  <p className="text-gray-600 font-medium">
-                    Click to Upload Resume
-                  </p>
-                )}
-              </motion.div>
-            )}
-            {analysisDone && (
-              <motion.div
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                className="bg-gray-50 border border-gray-200 rounded-xl p-5 space-y-4"
-              >
-                <h3 className="text-lg font-semibold text-gray-800">
-                  Resume Analysis Result
-                </h3>
-                {projects.length > 0 && (
-                  <div>
-                    <p className="font-medium text-gray-700 mb-1">Projects:</p>
-                    <ul className="list-disc list-inside text-gray-600 space-y-1">
-                      {projects.map((p, i) => (
-                        <li key={i}>{p}</li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-                {skills.length > 0 && (
-                  <div>
-                    <p className="font-medium text-gray-700 mb-1">Skills:</p>
-                    <div className="flex flex-wrap gap-2">
-                      {skills.map((s, i) => (
-                        <span
-                          className="bg-green-100 text-green-700 px-3 py-1 rounded-full text-sm"
-                          key={i}
-                        >
-                          {s}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </motion.div>
-            )}
-            <motion.button
-              onClick={handleStart}
-              disabled={!role || !experience || loading}
-              whileHover={{ scale: 1.03 }}
-              whileTap={{ scale: 0.95 }}
-              className="w-full disabled:bg-gray-600 cursor-pointer bg-green-600 hover:bg-green-700 text-white py-3 rounded-full text-lg font-semibold transition duration-300 shadow-md"
-            >
-              {loading ? "Starting.." : "Start Interview"}
-            </motion.button>
-          </div>
-        </motion.div>
+              {!analyzing && (
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <label className="block relative">Job role
+                    <FiBriefcase className={iconStyle} />
+                    <input className={fieldStyle} name="role" placeholder="e.g. Developer" required value={fields.role} onChange={updateField} />
+                  </label>
+                  <label className="block relative">Professional experience
+                    <FiClock className={iconStyle} />
+                    <input className={fieldStyle} name="experience" placeholder="e.g. 2 years" required value={fields.experience} onChange={updateField} />
+                  </label>
+                </div>
+              )}
+              <label className="block relative">Interview type
+                <FiMic className={iconStyle} />
+                <select className={fieldStyle + " appearance-none cursor-pointer"} name="mode" value={fields.mode} onChange={updateField}>
+                  <option value="Technical">Technical Interview</option>
+                  <option value="HR">HR Interview</option>
+                  <option value="DSA">DSA Round</option>
+                </select>
+                <FiChevronDown className="absolute right-4 bottom-3.5 pointer-events-none" />
+              </label>
+              {error && <p role="alert" className="text-red-700 break-words">{error}</p>}
+              {secondsLeft > 0 && (
+                <p className="text-amber-800" role="timer">
+                  {analyzing ? "Resume analysis" : "Interview start"} limit reached.
+                  Try again in {Math.floor(secondsLeft / 60)}:{String(secondsLeft % 60).padStart(2, "0")}.
+                </p>
+              )}
+              <button type="submit" disabled={busy || secondsLeft > 0 || (analyzing && !file)}
+                className="mt-1 flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-700 py-3.5 font-semibold text-white hover:bg-emerald-800 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed">
+                {analyzing ? (busy ? "Analyzing resume..." : "Analyze Resume") : (busy ? "Starting interview..." : "Start Interview")}
+                {!busy && <FiArrowRight />}
+              </button>
+            </fieldset>
+          </form>
+        </div>
       </div>
-    </motion.div>
+
+      {resumeBased && analysis && (
+        <dialog ref={dialog} aria-labelledby="analysis-title"
+          onKeyDown={(event) => { if (event.key === "Escape") dialog.current.close(); }}
+          className="m-auto max-h-[85dvh] w-[92vw] max-w-lg rounded-2xl p-6 text-gray-900 shadow-xl backdrop:bg-gray-950/40">
+          <div className="flex items-center justify-between gap-3">
+            <h2 id="analysis-title" className="text-xl font-bold">Resume Analysis</h2>
+            <button type="button" aria-label="Close analysis" onClick={() => dialog.current.close()} className="rounded-full p-2 bg-gray-100 cursor-pointer"><FiX /></button>
+          </div>
+          {["projects", "skills"].map((key) => (
+            <section key={key} className="mt-5">
+              <h3 className="font-semibold capitalize">{key} ({analysis[key].length})</h3>
+              {!analysis[key].length && <p className="text-sm text-gray-500">None found</p>}
+              <ul className={key === "skills" ? "mt-2 flex flex-wrap gap-2" : "mt-2 list-disc pl-5 space-y-2"}>
+                {analysis[key].map((item, index) => (
+                  <li key={index} className={`text-sm break-words max-w-full ${key === "skills" ? "rounded-lg bg-emerald-50 px-3 py-1 text-emerald-800" : "text-gray-700"}`}>{item}</li>
+                ))}
+              </ul>
+            </section>
+          ))}
+        </dialog>
+      )}
+    </main>
   );
 };
 

@@ -1,10 +1,10 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import { motion } from "motion/react";
 import { BsArrowLeft, BsEnvelope, BsRobot } from "react-icons/bs";
 import { IoSparkles } from "react-icons/io5";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
-import { ServerUrl } from "../App";
+import { ServerUrl } from "../utils/serverUrl";
 
 const ForgotPassword = () => {
   const [email, setEmail] = useState("");

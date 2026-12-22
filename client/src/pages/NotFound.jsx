@@ -1,4 +1,3 @@
-import React from "react";
 import { useNavigate } from "react-router-dom";
 import { motion } from "motion/react";
 import { BsArrowLeft, BsHouseDoor, BsRobot } from "react-icons/bs";

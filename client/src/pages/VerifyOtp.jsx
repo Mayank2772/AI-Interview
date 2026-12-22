@@ -1,11 +1,11 @@
-import React, { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { motion } from "motion/react";
 import { useLocation, useNavigate } from "react-router-dom";
 import axios from "axios";
 import { BsEnvelopeCheck, BsRobot } from "react-icons/bs";
 import { FaArrowLeft } from "react-icons/fa";
 import { IoSparkles } from "react-icons/io5";
-import { ServerUrl } from "../App";
+import { ServerUrl } from "../utils/serverUrl";
 import { useDispatch } from "react-redux";
 import { setUserData } from "../redux/userSlice";
 const VerifyOtp = () => {

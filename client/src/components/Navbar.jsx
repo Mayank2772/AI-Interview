@@ -1,20 +1,15 @@
-import React, { useState, useEffect, useRef } from "react";
-import { useDispatch, useSelector } from "react-redux";
+import { useState, useEffect, useRef } from "react";
+import { useSelector } from "react-redux";
 import { motion } from "motion/react";
 import { BsRobot, BsCoin } from "react-icons/bs";
 import { HiOutlineLogout } from "react-icons/hi";
 import { FaUserAstronaut } from "react-icons/fa";
 import { useNavigate } from "react-router-dom";
-import { ServerUrl } from "../App";
-import axios from "axios";
-import { setUserData } from "../redux/userSlice";
-import AuthModel from "./AuthModel";
 const Navbar = () => {
   const { userData } = useSelector((state) => state.user);
   const [showCreditPopup, setShowCreditPopup] = useState(false);
   const [showUserPopup, setShowUserPopup] = useState(false);
   const navigate = useNavigate();
-  const dispatch = useDispatch();
   const creditRef = useRef(null);
   const userRef = useRef(null);
   useEffect(() => {

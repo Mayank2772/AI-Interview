@@ -1,4 +1,3 @@
-import React from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { motion } from "motion/react";
 import { BsArrowRight, BsBarChart, BsCheck2Circle, BsHouseDoor, BsRobot } from "react-icons/bs";

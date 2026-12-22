@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import { motion } from "motion/react";
 import { FcGoogle } from "react-icons/fc";
 import { BsEnvelope, BsLock, BsPerson, BsRobot } from "react-icons/bs";
@@ -6,7 +6,7 @@ import { IoSparkles } from "react-icons/io5";
 import { useDispatch } from "react-redux";
 import { useLocation, useNavigate } from "react-router-dom";
 import axios from "axios";
-import { ServerUrl } from "../App";
+import { ServerUrl } from "../utils/serverUrl";
 import { setUserData } from "../redux/userSlice";
 import { FaArrowLeft } from "react-icons/fa";
 const LoginPage = () => {
@@ -19,7 +19,6 @@ const LoginPage = () => {
   });
   const [message, setMessage] = useState(location.state?.message || "");
   const [submitLoading, setSubmitLoading] = useState(false);
-  const [googleLoading, setGoogleLoading] = useState(false);
   const dispatch = useDispatch();
   const navigate = useNavigate();
 
@@ -38,7 +37,7 @@ const LoginPage = () => {
     setSubmitLoading(true);
     try {
       if (isSignup) {
-        const response = await axios.post(
+        await axios.post(
           ServerUrl + "/api/auth/signup",
           {
             name: formData.username,
@@ -240,6 +239,7 @@ const LoginPage = () => {
                 whileHover={{ opacity: 0.9, scale: 1.02 }}
                 whileTap={{ opacity: 1, scale: 0.98 }}
                 type="submit"
+                disabled={submitLoading}
                 className="w-full cursor-pointer bg-black text-white py-4 rounded-full shadow-md font-semibold"
               >
                 {isSignup ? "Create Account" : "Login"}
@@ -262,13 +262,12 @@ const LoginPage = () => {
 
             <motion.button
               onClick={handleGoogleAuth}
-              disabled={googleLoading}
               whileHover={{ opacity: 0.9, scale: 1.02 }}
               whileTap={{ opacity: 1, scale: 0.98 }}
               className="w-full flex items-center justify-center cursor-pointer gap-3 py-4 bg-white border border-gray-300 text-gray-800 rounded-full shadow-sm hover:bg-gray-50 transition disabled:opacity-60"
             >
               <FcGoogle size={22} />
-              {googleLoading ? "Connecting..." : "Continue with Google"}
+              Continue with Google
             </motion.button>
           </div>
         </div>

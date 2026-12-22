@@ -1,9 +1,9 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import { FaArrowLeft, FaCheckCircle } from "react-icons/fa";
 import { useNavigate } from "react-router-dom";
 import { plans } from "../assets/assetsData";
-import { m, motion, scale } from "motion/react";
-import { ServerUrl } from "../App";
+import { motion } from "motion/react";
+import { ServerUrl } from "../utils/serverUrl";
 import axios from "axios";
 import { useDispatch } from "react-redux";
 import { setUserData } from "../redux/userSlice";

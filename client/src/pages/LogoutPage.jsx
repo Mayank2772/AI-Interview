@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import { motion } from "motion/react";
 import { BsArrowRight, BsCheck2Circle, BsHouseDoor, BsRobot } from "react-icons/bs";
 import { HiOutlineLogout } from "react-icons/hi";
@@ -6,7 +6,7 @@ import { IoSparkles } from "react-icons/io5";
 import { useDispatch, useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
-import { ServerUrl } from "../App";
+import { ServerUrl } from "../utils/serverUrl";
 import { setUserData } from "../redux/userSlice";
 
 const LogoutPage = () => {

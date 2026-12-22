@@ -1,4 +1,3 @@
-import React from "react";
 import Navbar from "../components/Navbar";
 import { useSelector } from "react-redux";
 import { motion } from "motion/react";
@@ -6,14 +5,9 @@ import {
   BsRobot,
   BsMic,
   BsClock,
-  BsBarChart,
-  BsFileEarmarkText,
 } from "react-icons/bs";
 import { HiSparkles } from "react-icons/hi";
-import AuthModel from "../components/AuthModel";
 import { useNavigate } from "react-router-dom";
-import { categories } from "../assets/assetsData";
-import { images } from "../assets/assetsData";
 import { features } from "../assets/assetsData";
 const Home = () => {
   const { userData } = useSelector((state) => state.user);

@@ -1,4 +1,4 @@
-import React, { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Route, Routes } from "react-router-dom";
 import Home from "./pages/Home";
 import Auth from "./pages/Auth";
@@ -20,26 +20,32 @@ import GuestRoute from "./components/GuestRoute";
 import ProtectedRoute from "./components/ProtectedRoute";
 import VerifyOtp from "./pages/VerifyOtp";
 import InterviewCompletedRoute from "./components/InterviewCompletedRoute";
-export const ServerUrl = "http://localhost:8000";
+import { ServerUrl } from "./utils/serverUrl";
 import NotFound from "./pages/NotFound";
 const App = () => {
   const dispatch = useDispatch();
+  const [checkingUser, setCheckingUser] = useState(true);
   useEffect(() => {
+    const controller = new AbortController();
     const getUser = async () => {
       try {
         const result = await axios.get(ServerUrl + "/api/user/current-user", {
           withCredentials: true,
+          signal: controller.signal,
         });
         dispatch(setUserData(result.data));
-      } catch (error) {
-        console.log("ERROR:", error);
-        console.log("RESPONSE:", error.response?.data);
+      } catch {
+        if (controller.signal.aborted) return;
         dispatch(setUserData(null));
+      } finally {
+        if (!controller.signal.aborted) setCheckingUser(false);
       }
     };
     getUser();
+    return () => controller.abort();
   }, [dispatch]);
 
+  if (checkingUser) return <p className="p-6 text-center">Loading...</p>;
   return (
     <Routes>
       {/* Public */}

@@ -1,8 +1,9 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ServerUrl } from "../App";
+import { ServerUrl } from "../utils/serverUrl";
 import axios from "axios";
 import { FaArrowLeft } from "react-icons/fa";
+import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer } from "recharts";
 const InterviewHistory = () => {
   const [interviews, setInterviews] = useState([]);
   const navigate = useNavigate();
@@ -22,6 +23,15 @@ const InterviewHistory = () => {
 
     getMyInterviews();
   }, []);
+
+  const progress = interviews
+    .filter((item) => item.status === "completed")
+    .reverse()
+    .map((item, index) => ({
+      name: "#" + (index + 1),
+      score: item.finalScore,
+      details: item.mode + " • " + new Date(item.createdAt).toLocaleDateString(),
+    }));
 
   return (
     <div className="min-h-screen bg-linear-to-br from-gray-50 to-emerald-50 py-10">
@@ -44,6 +54,22 @@ const InterviewHistory = () => {
           </div>
         </div>
 
+        {progress.length > 0 && (
+          <div className="bg-white p-6 rounded-2xl shadow-md mb-6">
+            <h2 className="text-xl font-semibold text-gray-800">Score Progress</h2>
+            <p className="text-sm text-gray-500 mb-5">
+              Completed interviews, oldest to newest · Latest: {progress[progress.length - 1].score}/10
+            </p>
+            <ResponsiveContainer width="100%" height={220}>
+              <LineChart data={progress} margin={{ right: 16, top: 8 }}>
+                <XAxis dataKey="name" />
+                <YAxis domain={[0, 10]} width={32} />
+                <Tooltip labelFormatter={(label, items) => items[0]?.payload.details || label} />
+                <Line dataKey="score" name="Score" stroke="#059669" strokeWidth={3} />
+              </LineChart>
+            </ResponsiveContainer>
+          </div>
+        )}
         {interviews.length == 0 ? (
           <div className="bg-white p-10 rounded-2xl shadow text-center">
             <p className="text-gray-500">

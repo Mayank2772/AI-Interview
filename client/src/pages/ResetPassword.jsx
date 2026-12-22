@@ -1,10 +1,10 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { motion } from "motion/react";
 import { BsArrowLeft, BsLock, BsRobot, BsShieldCheck } from "react-icons/bs";
 import { IoSparkles } from "react-icons/io5";
 import { useNavigate, useParams } from "react-router-dom";
 import axios from "axios";
-import { ServerUrl } from "../App";
+import { ServerUrl } from "../utils/serverUrl";
 
 const ResetPassword = () => {
   const { token } = useParams();
