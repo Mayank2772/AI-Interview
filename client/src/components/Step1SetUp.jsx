@@ -76,9 +76,25 @@ const Step1SetUp = ({ onStart }) => {
     setError("");
     try {
       if (analyzing) {
-        const formData = new FormData();
-        formData.append("resume", file);
-        const { data } = await axios.post(ServerUrl + "/api/interview/resume", formData, {
+        let payload;
+        try {
+          const { readResume } = await import("../utils/readResume");
+          const resumeText = await readResume(file);
+          if (!resumeText) {
+            setError("No text found. Choose a PDF with selectable text.");
+            return;
+          }
+          payload = { resumeText };
+        } catch (error) {
+          if (error.name === "PasswordException") {
+            setError("Upload a PDF without password protection.");
+            return;
+          }
+          // Older browsers may not support the PDF worker.
+          payload = new FormData();
+          payload.append("resume", file);
+        }
+        const { data } = await axios.post(ServerUrl + "/api/interview/resume", payload, {
           withCredentials: true,
         });
         if (!data.resumeText?.trim()) {
