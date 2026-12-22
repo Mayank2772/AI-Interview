@@ -7,14 +7,15 @@ import Step3Report from '../components/Step3Report'
 const InterviewReport = () => {
   const {id} = useParams()
   const [report, setReport] = useState(null)
+  const [error, setError] = useState("")
   useEffect(() => {
     const fetchReport = async () => {
       try {
         const result = await axios.get(ServerUrl + "/api/interview/report/"+id,{withCredentials:true})
-        console.log(result.data)
+        if (!result.data || typeof result.data !== "object") throw new Error("Invalid report")
         setReport(result.data)
-      } catch (error) {
-        console.log(error)
+      } catch {
+        setError("Could not load this report. Return to History and try again.")
       }
     }
   fetchReport()
@@ -22,8 +23,8 @@ const InterviewReport = () => {
   if(!report){
     return(
           <div className='min-h-screen flex items-center justify-center'>
-      <p className='text-gary-500 text-lg'>
-        Loading Report...
+      <p className='text-gray-500 text-lg' role="status">
+        {error || "Loading Report..."}
       </p>
     </div>
     )

@@ -3,6 +3,7 @@
     {
       "source": "/api/:path*",
       "destination": "https://interview-ai-server-eight.vercel.app/api/:path*"
-    }
+    },
+    { "source": "/((?!api/|assets/).*)", "destination": "/index.html" }
   ]
 }

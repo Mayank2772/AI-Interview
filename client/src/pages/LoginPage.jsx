@@ -34,7 +34,9 @@ const LoginPage = () => {
 
   const handleSubmit = async (event) => {
     event.preventDefault();
+    if (submitLoading) return;
     setSubmitLoading(true);
+    setMessage("");
     try {
       if (isSignup) {
         await axios.post(
@@ -63,7 +65,12 @@ const LoginPage = () => {
           },
           { withCredentials: true },
         );
-        dispatch(setUserData(response.data));
+        if (!response.data?._id) throw new Error("Invalid login response");
+        const session = await axios.get(ServerUrl + "/api/user/current-user", {
+          withCredentials: true,
+        });
+        if (!session.data?._id) throw new Error("Invalid session response");
+        dispatch(setUserData(session.data));
         setFormData({
           username: "",
           email: "",
@@ -73,7 +80,10 @@ const LoginPage = () => {
         navigate("/");
       }
     } catch (error) {
-      setMessage(error.response?.data?.message || "Something went wrong");
+      const status = error.response?.status;
+      setMessage(error.response?.data?.message ||
+        (status ? `Sign-in service unavailable (HTTP ${status}). Please retry shortly.`
+          : "Could not confirm your session. Check your connection and try again."));
       dispatch(setUserData(null));
     } finally {
       setSubmitLoading(false);
@@ -195,16 +205,17 @@ const LoginPage = () => {
 
               <label className="block">
                 <span className="text-sm font-medium text-gray-700">
-                  Email or username
+                  Email
                 </span>
                 <div className="mt-2 flex items-center gap-3 bg-gray-50 border border-gray-200 rounded-2xl px-4 py-3 focus-within:border-green-500 transition">
                   <BsEnvelope className="text-gray-400" size={18} />
                   <input
-                    type="text"
+                    type="email"
+                    autoComplete="email"
                     name="email"
                     value={formData.email}
                     onChange={handleChange}
-                    placeholder="Enter email or username"
+                    placeholder="Enter email"
                     className="w-full bg-transparent outline-none text-gray-900 placeholder:text-gray-400"
                     required
                   />
@@ -230,7 +241,7 @@ const LoginPage = () => {
               </label>
 
               {message && (
-                <p className="bg-green-50 text-green-700 border border-green-100 rounded-2xl px-4 py-3 text-sm">
+                <p className="bg-red-50 text-red-700 border border-red-100 rounded-2xl px-4 py-3 text-sm">
                   {message}
                 </p>
               )}

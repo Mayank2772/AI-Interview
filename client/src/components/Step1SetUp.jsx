@@ -136,7 +136,7 @@ const Step1SetUp = ({ onStart }) => {
           <FiArrowLeft /> Back to home
         </button>
         <div className="grid lg:grid-cols-[44%_56%] rounded-3xl border border-gray-200 bg-white shadow-xl shadow-gray-200/50 max-lg:max-w-xl max-lg:mx-auto">
-          <aside className="hidden lg:flex flex-col justify-center rounded-l-3xl bg-gradient-to-br from-emerald-50 to-green-100 px-11 py-9">
+          <aside className="hidden lg:flex flex-col justify-center rounded-l-3xl bg-linear-to-br from-emerald-50 to-green-100 px-11 py-9">
             <div className="flex items-center gap-2 text-xl font-bold tracking-tight">
               <FiActivity className="rounded-xl bg-emerald-700 p-2 text-white" size={38} />
               Interview.AI
@@ -219,7 +219,7 @@ const Step1SetUp = ({ onStart }) => {
                 </select>
                 <FiChevronDown className="absolute right-4 bottom-3.5 pointer-events-none" />
               </label>
-              {error && <p role="alert" className="text-red-700 break-words">{error}</p>}
+              {error && <p role="alert" className="text-red-700 wrap-break-word">{error}</p>}
               {secondsLeft > 0 && (
                 <p className="text-amber-800" role="timer">
                   {analyzing ? "Resume analysis" : "Interview start"} limit reached.
@@ -250,7 +250,7 @@ const Step1SetUp = ({ onStart }) => {
               {!analysis[key].length && <p className="text-sm text-gray-500">None found</p>}
               <ul className={key === "skills" ? "mt-2 flex flex-wrap gap-2" : "mt-2 list-disc pl-5 space-y-2"}>
                 {analysis[key].map((item, index) => (
-                  <li key={index} className={`text-sm break-words max-w-full ${key === "skills" ? "rounded-lg bg-emerald-50 px-3 py-1 text-emerald-800" : "text-gray-700"}`}>{item}</li>
+                  <li key={index} className={`text-sm wrap-break-word max-w-full ${key === "skills" ? "rounded-lg bg-emerald-50 px-3 py-1 text-emerald-800" : "text-gray-700"}`}>{item}</li>
                 ))}
               </ul>
             </section>

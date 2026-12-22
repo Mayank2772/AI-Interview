@@ -6,6 +6,7 @@ import { FaArrowLeft } from "react-icons/fa";
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer } from "recharts";
 const InterviewHistory = () => {
   const [interviews, setInterviews] = useState([]);
+  const [status, setStatus] = useState("Loading interviews…");
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -15,9 +16,11 @@ const InterviewHistory = () => {
           ServerUrl + "/api/interview/get-interview",
           { withCredentials: true },
         );
+        if (!Array.isArray(result.data)) throw new Error("Invalid history");
         setInterviews(result.data);
-      } catch (error) {
-        console.log(error);
+        setStatus("");
+      } catch {
+        setStatus("Could not load your interviews. Refresh to retry.");
       }
     };
 
@@ -70,7 +73,7 @@ const InterviewHistory = () => {
             </ResponsiveContainer>
           </div>
         )}
-        {interviews.length == 0 ? (
+        {status ? <p role="status">{status}</p> : interviews.length === 0 ? (
           <div className="bg-white p-10 rounded-2xl shadow text-center">
             <p className="text-gray-500">
               No interviews found. Start with your first interview.
