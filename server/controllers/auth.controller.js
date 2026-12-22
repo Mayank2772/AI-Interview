@@ -4,31 +4,44 @@ import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
 import SignupOtp from "../models/signupOtpModel.js";
 import transporter from "../config/mail.js";
+import { initializeApp } from "firebase-admin/app";
+import { getAuth } from "firebase-admin/auth";
+
+const firebaseAuth = getAuth(initializeApp({ projectId: "interview-2cb6c" }));
+
 export const googleAuth = async (req, res) => {
+  let identity;
   try {
-    const { name, email } = req.body;
+    identity = await firebaseAuth.verifyIdToken(req.body?.idToken);
+  } catch {
+    return res.status(401).json({ message: "Google sign-in could not be verified. Please sign in again." });
+  }
+  if (!identity.email_verified || !identity.email || identity.firebase?.sign_in_provider !== "google.com") {
+    return res.status(401).json({ message: "A verified Google account is required." });
+  }
+  try {
+    const { name, email } = identity;
     let user = await User.findOne({ email });
-    if (user) {
+    if (user?.password) {
       return res.status(400).json({
         success: false,
         message: "User already exists",
       });
     }
-    user = await User.create({
-      name: name,
-      email: email,
-      isVerified: true,
-    });
-    let token = await genToken(user._id);
+    if (!user) {
+      user = await User.create({ name: name || email, email, isVerified: true });
+    }
+    const token = await genToken(user._id);
+    if (!token) throw new Error("Session creation failed");
     res.cookie("token", token, {
       httpOnly: true,
-      secure: false,
+      secure: process.env.NODE_ENV === "production" || !!process.env.VERCEL,
       sameSite: "strict",
       maxAge: 7 * 24 * 60 * 60 * 1000,
     });
     return res.status(200).json(user);
   } catch (error) {
-    return res.status(500).json({ message: `Google Auth Error ${error}` });
+    return res.status(500).json({ message: "Could not start a session. Please try again." });
   }
 };
 export const signup = async (req, res) => {
