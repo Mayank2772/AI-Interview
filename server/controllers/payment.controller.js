@@ -4,10 +4,13 @@ import crypto from "crypto";
 import User from "../models/usermodel.js";
 export const createOrder = async (req, res) => {
   try {
-    const { planId, amount, credits } = req.body;
-    if (!amount || !credits) {
+    const { planId } = req.body || {};
+    const plans = { Basic: [100, 150], Pro: [500, 650] };
+    if (typeof planId !== "string" || !Object.hasOwn(plans, planId)) {
       return res.status(400).json({ message: "Invalid plan data" });
     }
+    if (!razorpay) return res.status(503).json({ message: "Payments are not configured." });
+    const [amount, credits] = plans[planId];
     const options = {
       amount: amount * 100, // convert to paise
       currency: "INR",
@@ -48,12 +51,13 @@ export const verifyPayment = async (req, res) => {
     }
     const payment = await Payment.findOne({
       razorpayOrderId: razorpay_order_id,
+      userId: req.userId,
     });
     if (!payment) {
       return res.status(404).json({ message: "Payment not found" });
     }
     if (payment.status === "paid") {
-      return res.json({ message: "Already processed" });
+      return res.json({ success: true, message: "Already processed", user: await User.findById(req.userId) });
     }
 
     //update payment record

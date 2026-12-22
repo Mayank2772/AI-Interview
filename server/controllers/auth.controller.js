@@ -4,14 +4,19 @@ import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
 import SignupOtp from "../models/signupOtpModel.js";
 import transporter from "../config/mail.js";
-import { initializeApp } from "firebase-admin/app";
-import { getAuth } from "firebase-admin/auth";
 
-const firebaseAuth = getAuth(initializeApp({ projectId: "interview-2cb6c" }));
+async function getFirebaseAuth() {
+  const { initializeApp, getApps } = await import("firebase-admin/app");
+  const { getAuth } = await import("firebase-admin/auth");
+  const app = getApps().find((entry) => entry.name === "[DEFAULT]")
+    ?? initializeApp({ projectId: "interview-2cb6c" });
+  return getAuth(app);
+}
 
 export const googleAuth = async (req, res) => {
   let identity;
   try {
+    const firebaseAuth = await getFirebaseAuth();
     identity = await firebaseAuth.verifyIdToken(req.body?.idToken);
   } catch {
     return res.status(401).json({ message: "Google sign-in could not be verified. Please sign in again." });
@@ -256,7 +261,7 @@ export const verifyOtp = async (req, res) => {
 
     res.cookie("token", token, {
       httpOnly: true,
-      secure: false,
+      secure: process.env.NODE_ENV === "production" || !!process.env.VERCEL,
       sameSite: "strict",
       maxAge: 7 * 24 * 60 * 60 * 1000,
     });
@@ -275,8 +280,11 @@ export const verifyOtp = async (req, res) => {
 };
 export const login = async (req, res) => {
   try {
-    const { email, password } = req.body;
-    const user = await User.findOne({ email });
+    const { email, password } = req.body || {};
+    if (typeof email !== "string" || !email.trim() || typeof password !== "string" || !password) {
+      return res.status(400).json({ message: "Enter your email and password." });
+    }
+    const user = await User.findOne({ email: email.trim() });
     if (!user) {
       return res.status(400).json({ message: "User Not Found" });
     }
@@ -286,6 +294,9 @@ export const login = async (req, res) => {
         message: "Please verify your email before logging in",
       });
     }
+    if (!user.password) {
+      return res.status(400).json({ message: "This account uses Google. Select Continue with Google." });
+    }
     const isMatch = await bcrypt.compare(password, user.password);
     if (!isMatch) {
       return res.status(400).json({ message: "Invalid Credentials" });
@@ -293,13 +304,13 @@ export const login = async (req, res) => {
     let token = await genToken(user._id);
     res.cookie("token", token, {
       httpOnly: true,
-      secure: false,
+      secure: process.env.NODE_ENV === "production" || !!process.env.VERCEL,
       sameSite: "strict",
       maxAge: 7 * 24 * 60 * 60 * 1000,
     });
     return res.status(200).json(user);
   } catch (error) {
-    return res.status(500).json({ message: `Login Error ${error.message}` });
+    return res.status(500).json({ message: "Could not start a session. Please try again." });
   }
 };
 
@@ -322,7 +333,7 @@ export const forgotPassword = async (req, res) => {
       });
     }
 
-    const user = await User.findOne({ email });
+    const user = await User.findOne({ email: email.trim() });
     if (!user) {
       return res.status(200).json({
         success: true,

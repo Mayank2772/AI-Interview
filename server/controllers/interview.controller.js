@@ -1,4 +1,3 @@
-import * as pdfjsLib from "pdfjs-dist/legacy/build/pdf.mjs";
 import { askAi } from "../services/openRouter.service.js";
 import { buildStarter } from "../services/dsaStarter.js";
 import { evaluateDSA } from "../services/dsaAnswer.js";
@@ -9,6 +8,7 @@ export const analyzeResume = async (req, res) => {
     if (!req.file) {
       return res.status(400).json({ message: "Resume Required" });
     }
+    const pdfjsLib = await import("pdfjs-dist/legacy/build/pdf.mjs");
     const task = pdfjsLib.getDocument({ data: new Uint8Array(req.file.buffer) });
     let resumeText = "";
     try {
@@ -192,7 +192,7 @@ export const generateQuestions = async (req, res) => {
     } else {
       questionArray = aiResponse.split(/\n+/).map((q) => q.trim()).filter(Boolean).slice(0, 5);
     }
-    if (questionArray.length === 0) {
+    if (questionArray.length !== 5) {
       return res.status(502).json({
         message: "AI failed to generate questions.",
       });
@@ -231,6 +231,9 @@ export const submitAnswer = async (req, res) => {
   try {
     const { interviewId, questionIndex, answer, timetaken } = req.body;
     const interview = await Interview.findOne({ _id: interviewId, userId: req.userId });
+    if (interview?.status === "completed") {
+      return res.status(409).json({ message: "This interview is already complete." });
+    }
     const question = interview?.questions[questionIndex];
     if (!question) return res.status(404).json({ message: "Question not found." });
     if (interview.mode === "DSA") {
