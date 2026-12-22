@@ -23,19 +23,19 @@ const Auth = ({ isModel = false }) => {
     try {
       const response = await signInWithPopup(auth, provider);
 
-      const User = response.user;
-      const name = User.displayName;
-      const email = User.email;
+      const idToken = await response.user.getIdToken();
 
       const result = await axios.post(
         ServerUrl + "/api/auth/google",
-        { name, email },
+        { idToken },
         { withCredentials: true },
       );
 
       if (!result.data?._id) {
         throw new Error("Invalid sign-in response");
       }
+      // Confirm the browser retained the session before opening protected pages.
+      await axios.get(ServerUrl + "/api/user/current-user", { withCredentials: true });
       dispatch(setUserData(result.data));
       navigate("/");
     } catch (error) {
