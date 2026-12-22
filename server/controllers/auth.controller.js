@@ -5,23 +5,31 @@ import jwt from "jsonwebtoken";
 import SignupOtp from "../models/signupOtpModel.js";
 import transporter from "../config/mail.js";
 
-async function getFirebaseAuth() {
-  const { initializeApp, getApps } = await import("firebase-admin/app");
-  const { getAuth } = await import("firebase-admin/auth");
-  const app = getApps().find((entry) => entry.name === "[DEFAULT]")
-    ?? initializeApp({ projectId: "interview-2cb6c" });
-  return getAuth(app);
-}
+import { verifyFirebaseIdentity } from "../services/firebaseIdentity.js";
 
 export const googleAuth = async (req, res) => {
+  const idToken = req.body?.idToken;
+  if (typeof idToken !== "string" || !idToken) {
+    return res.status(400).json({ message: "Missing Google sign-in token. Reload and try again." });
+  }
   let identity;
   try {
-    const firebaseAuth = await getFirebaseAuth();
-    identity = await firebaseAuth.verifyIdToken(req.body?.idToken);
-  } catch {
-    return res.status(401).json({ message: "Google sign-in could not be verified. Please sign in again." });
+    identity = await verifyFirebaseIdentity(idToken);
+  } catch (error) {
+    const code = error.code || error.name;
+    console.warn("Firebase verification:", code, error.claim || "");
+    if (code === "ERR_JWT_EXPIRED") {
+      return res.status(401).json({ message: "Google sign-in expired. Sign in again." });
+    }
+    if (["aud", "iss"].includes(error.claim)) {
+      return res.status(401).json({ message: "Google sign-in is configured for a different Firebase project." });
+    }
+    if (/^ERR_(JWT_|JWS_|JOSE_ALG_NOT_ALLOWED|JWKS_NO_MATCHING_KEY)/.test(code)) {
+      return res.status(401).json({ message: "Invalid Google sign-in token. Sign in again." });
+    }
+    return res.status(503).json({ message: "Google verification service unavailable. Please retry shortly." });
   }
-  if (!identity.email_verified || !identity.email || identity.firebase?.sign_in_provider !== "google.com") {
+  if (identity.email_verified !== true || typeof identity.email !== "string" || !identity.email || identity.firebase?.sign_in_provider !== "google.com") {
     return res.status(401).json({ message: "A verified Google account is required." });
   }
   try {

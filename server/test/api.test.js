@@ -5,6 +5,7 @@ import bcrypt from "bcrypt";
 import User from "../models/usermodel.js";
 import Interview from "../models/interview.model.js";
 import axios from "axios";
+import { generateKeyPair, exportJWK, SignJWT } from "jose";
 
 process.env.NODE_ENV = "test";
 process.env.VERCEL = "1";
@@ -35,6 +36,37 @@ test("API startup, authentication and protected routes", async (t) => {
   t.mock.method(User, "findOne", async () => user);
   t.mock.method(User, "findById", async () => user);
   assert.equal((await call("/auth/google", { idToken: "invalid" })).status, 401);
+  await t.test("Google login verifies signed Firebase claims and issues a session", async (t) => {
+    const { publicKey, privateKey } = await generateKeyPair("RS256");
+    const key = { ...await exportJWK(publicKey), kid: "fixture", alg: "RS256" };
+    const request = globalThis.fetch;
+    let offline = true;
+    t.mock.method(globalThis, "fetch", async (url, options) => {
+      if (String(url).startsWith("https://www.googleapis.com/")) {
+        if (offline) throw new TypeError("Offline");
+        return Response.json({ keys: [key] });
+      }
+      return request(url, options);
+    });
+    const loginGoogle = async (changes = {}) => {
+      const now = Math.floor(Date.now() / 1000);
+      const idToken = await new SignJWT({
+        sub: "test-user", email: user.email, email_verified: true,
+        firebase: { sign_in_provider: "google.com" }, auth_time: now,
+        aud: "interview-2cb6c", iss: "https://securetoken.google.com/interview-2cb6c",
+        iat: now, exp: now + 3600, ...changes,
+      }).setProtectedHeader({ alg: "RS256", kid: "fixture" }).sign(privateKey);
+      return call("/auth/google", { idToken });
+    };
+    assert.equal((await loginGoogle()).status, 503);
+    offline = false;
+    const response = await loginGoogle();
+    assert.equal(response.status, 200);
+    assert.match(response.headers.get("set-cookie"), /HttpOnly; Secure/);
+    for (const claims of [{ exp: 1 }, { aud: "other" }, { email_verified: false }, { firebase: {} }]) {
+      assert.equal((await loginGoogle(claims)).status, 401);
+    }
+  });
   assert.match((await (await call("/auth/login", credentials)).json()).message, /Google/);
   user.password = await bcrypt.hash(credentials.password, 4);
   assert.equal((await call("/auth/login", { ...credentials, password: "wrong" })).status, 400);
