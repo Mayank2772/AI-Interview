@@ -1,4 +1,3 @@
-import fs from "fs";
 import * as pdfjsLib from "pdfjs-dist/legacy/build/pdf.mjs";
 import { askAi } from "../services/openRouter.service.js";
 import { buildStarter } from "../services/dsaStarter.js";
@@ -10,23 +9,23 @@ export const analyzeResume = async (req, res) => {
     if (!req.file) {
       return res.status(400).json({ message: "Resume Required" });
     }
-    const filepath = req.file.path;
-
-    const fileBuffer = await fs.promises.readFile(filepath);
-    const uint8Array = new Uint8Array(fileBuffer);
-    const pdf = await pdfjsLib.getDocument({ data: uint8Array }).promise;
-
+    const task = pdfjsLib.getDocument({ data: new Uint8Array(req.file.buffer) });
     let resumeText = "";
-    for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
-      const page = await pdf.getPage(pageNum);
-      const content = await page.getTextContent();
+    try {
+      const pdf = await task.promise;
 
-      const pageText = content.items.map((item) => item.str).join(" ");
-      resumeText += pageText + "\n";
+      for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
+        const page = await pdf.getPage(pageNum);
+        const content = await page.getTextContent();
+
+        const pageText = content.items.map((item) => item.str).join(" ");
+        resumeText += pageText + "\n";
+      }
+    } finally {
+      await task.destroy();
     }
     resumeText = resumeText.replace(/\s+/g, " ").trim();
     if (!resumeText) {
-      fs.unlinkSync(filepath);
       return res.status(400).json({ message: "Choose a PDF with selectable text." });
     }
     const messages = [
@@ -61,7 +60,6 @@ export const analyzeResume = async (req, res) => {
     const experience = String(parsed.experience ?? "").trim();
     const education = /\b(bachelor|master|degree|diploma|graduate|university|college|[bm]\.?\s*(tech|sc|ca|ba|e)|ph\.?d)\b/i;
 
-    fs.unlinkSync(filepath);
     res.json({
       role: parsed.role,
       experience: education.test(experience) ? "" : experience || "Fresher",
@@ -70,11 +68,17 @@ export const analyzeResume = async (req, res) => {
       resumeText,
     });
   } catch (error) {
-    console.log(error);
-    if (req.file && fs.existsSync(req.file.path)) {
-      fs.unlinkSync(req.file.path);
+    if (error.name === "PasswordException") {
+      return res.status(400).json({ message: "Upload a PDF without password protection." });
     }
-    return res.status(500).json({ message: error });
+    if (error.name === "InvalidPDFException") {
+      return res.status(400).json({ message: "This PDF is invalid. Export it again and retry." });
+    }
+    console.error("Resume analysis failed:", error.name, error.code);
+    if (error instanceof SyntaxError || error.message === "OpenRouter API Error") {
+      return res.status(502).json({ message: "The AI service couldn't analyze the résumé. Please retry shortly." });
+    }
+    return res.status(500).json({ message: "The server couldn't process the résumé. Please try again." });
   }
 };
 
