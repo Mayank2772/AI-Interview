@@ -33,11 +33,22 @@ const Auth = ({ isModel = false }) => {
         { withCredentials: true },
       );
 
+      if (!result.data?._id) {
+        throw new Error("Invalid sign-in response");
+      }
       dispatch(setUserData(result.data));
       navigate("/");
     } catch (error) {
-      const errorMessage =
-        error.response?.data?.message || "Google authentication failed";
+      const errorMessage = error.response?.data?.message ||
+        ({
+          "auth/unauthorized-domain": "This domain isn't authorized for Google sign-in.",
+          "auth/popup-blocked": "Allow pop-ups for this site and try again.",
+          "auth/popup-closed-by-user": "Google sign-in was cancelled.",
+          "ERR_NETWORK": "Could not reach the sign-in server. Please try again.",
+        }[error.code]) ||
+        (error.code?.startsWith("auth/")
+          ? `Google sign-in failed (${error.code}).`
+          : "The sign-in server did not return a valid account.");
 
       setMessage(errorMessage);
       dispatch(setUserData(null));
@@ -90,7 +101,7 @@ const Auth = ({ isModel = false }) => {
           unlock detailed performance insights.
         </p>
         {message && (
-          <p className="bg-green-50 text-green-700 border border-green-100 rounded-2xl px-4 py-3 text-sm mb-5 text-center">
+          <p role="alert" className="bg-red-50 text-red-700 border border-red-100 rounded-2xl px-4 py-3 text-sm mb-5 text-center">
             {message}
           </p>
         )}
