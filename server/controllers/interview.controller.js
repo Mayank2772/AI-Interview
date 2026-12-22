@@ -3,28 +3,35 @@ import { buildStarter } from "../services/dsaStarter.js";
 import { evaluateDSA } from "../services/dsaAnswer.js";
 import User from "../models/usermodel.js";
 import Interview from "../models/interview.model.js";
+async function readUploadedPdf(file) {
+  const pdfjsLib = await import("pdfjs-dist/legacy/build/pdf.mjs");
+  // Include the worker explicitly in the serverless bundle for legacy clients.
+  await import("pdfjs-dist/legacy/build/pdf.worker.mjs");
+  const task = pdfjsLib.getDocument({ data: new Uint8Array(file.buffer) });
+  let resumeText = "";
+  try {
+    const pdf = await task.promise;
+
+    for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
+      const page = await pdf.getPage(pageNum);
+      const content = await page.getTextContent();
+
+      const pageText = content.items.map((item) => item.str).join(" ");
+      resumeText += pageText + "\n";
+    }
+  } finally {
+    await task.destroy();
+  }
+  return resumeText;
+}
+
 export const analyzeResume = async (req, res) => {
   try {
-    if (!req.file) {
+    const raw = req.file ? await readUploadedPdf(req.file) : req.body?.resumeText;
+    if (typeof raw !== "string") {
       return res.status(400).json({ message: "Resume Required" });
     }
-    const pdfjsLib = await import("pdfjs-dist/legacy/build/pdf.mjs");
-    const task = pdfjsLib.getDocument({ data: new Uint8Array(req.file.buffer) });
-    let resumeText = "";
-    try {
-      const pdf = await task.promise;
-
-      for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
-        const page = await pdf.getPage(pageNum);
-        const content = await page.getTextContent();
-
-        const pageText = content.items.map((item) => item.str).join(" ");
-        resumeText += pageText + "\n";
-      }
-    } finally {
-      await task.destroy();
-    }
-    resumeText = resumeText.replace(/\s+/g, " ").trim();
+    const resumeText = raw.replace(/\s+/g, " ").trim();
     if (!resumeText) {
       return res.status(400).json({ message: "Choose a PDF with selectable text." });
     }

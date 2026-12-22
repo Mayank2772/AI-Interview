@@ -47,6 +47,19 @@ test("API startup, authentication and protected routes", async (t) => {
   assert.equal((await call("/user/current-user", undefined, cookie)).status, 200);
   assert.equal((await call("/user/current-user", undefined, "token=invalid")).status, 401);
   assert.equal((await call("/interview/resume", {}, cookie)).status, 400);
+  await t.test("analyze text extracted in the browser", async (t) => {
+    t.mock.method(axios, "post", async (_url, { messages }) => {
+      assert.equal(messages[1].content, "Example Developer React and Node");
+      return { data: { choices: [{ message: { content: '{"role":"Developer","skills":["React"]}' } }] } };
+    });
+    const response = await call("/interview/resume", { resumeText: "Example Developer\nReact and Node" }, cookie);
+    assert.equal(response.status, 200);
+    const result = await response.json();
+    assert.equal(result.role, "Developer");
+    assert.deepEqual(result.skills, ["React"]);
+    assert.equal(result.resumeText, "Example Developer React and Node");
+    assert.equal((await call("/interview/resume", { resumeText: " " }, cookie)).status, 400);
+  });
   assert.equal((await call("/interview/generate-questions", {}, cookie)).status, 400);
   assert.equal((await call("/payment/order", { planId: "Basic" }, cookie)).status, 503);
   await t.test("generate, answer, finish and reopen a report", async (t) => {
