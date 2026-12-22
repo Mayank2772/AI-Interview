@@ -116,6 +116,8 @@ const Step1SetUp = ({ onStart }) => {
         const start = Date.now();
         setNow(start);
         setCooldowns({ ...cooldowns, [action]: start + seconds * 1000 });
+      } else if (analyzing && err.response?.status === 413) {
+        setError("The upload is too large. Choose a PDF under 4 MB.");
       } else if (typeof data?.message === "string") {
         setError(data.message);
       } else {
