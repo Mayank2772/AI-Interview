@@ -23,7 +23,7 @@ const Auth = ({ isModel = false }) => {
     try {
       const response = await signInWithPopup(auth, provider);
 
-      const idToken = await response.user.getIdToken();
+      const idToken = await response.user.getIdToken(true);
 
       const result = await axios.post(
         ServerUrl + "/api/auth/google",
